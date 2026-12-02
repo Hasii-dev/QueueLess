@@ -1,0 +1,36 @@
+/*
+ * QueueLess base styles
+ * ---------------------------------------------------------------------------
+ * Intentionally contains NO element selectors and NO resets.
+ * index.css already owns the global reset, fonts, body, link, button and
+ * :focus-visible rules, and changing them would alter existing screens.
+ *
+ * This file only provides small, opt-in utility classes (all prefixed "ql-")
+ * that new components can use. Nothing here applies unless a class is used.
+ */
+
+/* Visually hidden, still announced by screen readers */
+.ql-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Single-line text truncation */
+.ql-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Horizontal scroll container for wide content (tables) */
+.ql-scroll-x {
+  width: 100%;
+  overflow-x: auto;
+}
