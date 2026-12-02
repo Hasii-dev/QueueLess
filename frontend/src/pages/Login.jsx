@@ -6,13 +6,11 @@ import {
   verifyOTP,
   resendOTP,
   resetAuth,
+  logout,
 } from "../features/authSlice";
-import {
-  Activity,
-  LockKeyhole,
-  Mail,
-  ShieldCheck,
-} from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { AuthAlert, AuthLayout, OtpVerification } from "../components/auth";
+import { Button, FormField, PasswordInput } from "../components/ui";
 
 export default function Login() {
   const [formData, setFormData] = useState({
@@ -71,163 +69,107 @@ export default function Login() {
     );
   };
 
-  const handleResendOTP = () => {
-  setOtp("");
+  // Resolves true when a new code was sent (the countdown restarts only then).
+  const handleResendOTP = async () => {
+    setOtp("");
 
-  dispatch(
-    resendOTP({
-      email: otpEmail,
-      password: formData.password,
-      purpose: otpPurpose,
-    })
-  );
-};
+    const result = await dispatch(
+      resendOTP({
+        email: otpEmail,
+        password: formData.password,
+        purpose: otpPurpose,
+      })
+    );
+
+    return resendOTP.fulfilled.match(result);
+  };
+
+  // Leaves the OTP step without reloading the page: the existing `logout`
+  // reducer clears otpRequired / otpEmail / otpPurpose and any error message.
+  const handleBackToLogin = () => {
+    setOtp("");
+    setFormData((current) => ({ ...current, password: "" }));
+    dispatch(logout());
+  };
+
+  if (otpRequired) {
+    return (
+      <AuthLayout
+        icon={<ShieldCheck size={26} />}
+        title="Verify your email"
+        description={
+          <>
+            Enter the 6-digit code we sent to <strong>{otpEmail}</strong>.
+          </>
+        }
+      >
+        <OtpVerification
+          email={otpEmail}
+          otp={otp}
+          onOtpChange={setOtp}
+          isLoading={isLoading}
+          isError={isError}
+          message={message}
+          onSubmit={handleOTPSubmit}
+          onResend={handleResendOTP}
+          onBack={handleBackToLogin}
+          submitLabel="Verify & Sign In"
+          backLabel="Back to login"
+        />
+      </AuthLayout>
+    );
+  }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Link to="/" className="auth-brand">
-          <span className="brand-icon">
-            <Activity size={23} />
-          </span>
-          <span>
-            Queue<span className="brand-accent">Less</span>
-          </span>
-        </Link>
+    <AuthLayout
+      title="Sign in to your account"
+      description="Access your QueueLess dashboard and manage your activity."
+      footer={
+        <>
+          <p>
+            Don&apos;t have an account?{" "}
+            <Link to="/register">Create account</Link>
+          </p>
+          <Link to="/" className="ql-auth__back">
+            Back to homepage
+          </Link>
+        </>
+      }
+    >
+      {isError && message && <AuthAlert>{message}</AuthAlert>}
 
-        {!otpRequired ? (
-          <>
-            <div className="auth-heading">
-              <span className="section-tag">WELCOME BACK</span>
-              <h1>Sign in to your account</h1>
-              <p>
-                Access your QueueLess dashboard and manage your activity.
-              </p>
-            </div>
+      <form className="ql-auth__form" onSubmit={handleSubmit} aria-busy={isLoading}>
+        <fieldset className="ql-auth__fields" disabled={isLoading}>
+          <FormField
+            label="Email address"
+            type="email"
+            name="email"
+            autoComplete="email"
+            placeholder="Enter your email"
+            value={formData.email}
+            onChange={handleChange}
+            required
+          />
 
-            {isError && (
-              <div className="auth-error">{message}</div>
-            )}
+          <PasswordInput
+            label="Password"
+            name="password"
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            value={formData.password}
+            onChange={handleChange}
+            required
+          />
+        </fieldset>
 
-            <form onSubmit={handleSubmit}>
-              <label>Email address</label>
-              <div className="auth-input">
-                <Mail size={18} />
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="Enter your email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+        <Button type="submit" size="lg" fullWidth loading={isLoading}>
+          {isLoading ? "Signing in..." : "Sign In"}
+        </Button>
 
-              <label>Password</label>
-              <div className="auth-input">
-                <LockKeyhole size={18} />
-                <input
-                  type="password"
-                  name="password"
-                  placeholder="Enter your password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="btn btn-primary auth-submit"
-                disabled={isLoading}
-              >
-                {isLoading ? "Signing in..." : "Sign In"}
-              </button>
-            </form>
-
-            <p className="auth-switch">
-              Don't have an account?{" "}
-              <Link to="/register">Create account</Link>
-            </p>
-
-            <Link to="/" className="auth-back">
-              Back to homepage
-            </Link>
-          </>
-        ) : (
-          <>
-            <div className="auth-heading">
-              <span className="section-tag">EMAIL VERIFICATION</span>
-              <h1>Verify your email</h1>
-              <p>
-                We have sent a 6-digit verification code to:
-              </p>
-              <strong>{otpEmail}</strong>
-            </div>
-
-            <div style={{ textAlign: "center", margin: "25px 0" }}>
-              <ShieldCheck size={42} color="#2563eb" />
-            </div>
-
-            {isError && (
-              <div className="auth-error">{message}</div>
-            )}
-
-            <form onSubmit={handleOTPSubmit}>
-              <label>Verification code</label>
-
-              <div className="auth-input">
-                <LockKeyhole size={18} />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="Enter 6-digit code"
-                  value={otp}
-                  onChange={(e) =>
-                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                  }
-                  required
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="btn btn-primary auth-submit"
-                disabled={isLoading || otp.length !== 6}
-              >
-                {isLoading ? "Verifying..." : "Verify & Sign In"}
-              </button>
-            </form>
-
-            <p className="auth-switch">
-              Didn't receive the code?{" "}
-              <button
-                type="button"
-                onClick={handleResendOTP}
-                disabled={isLoading}
-                style={{
-                  border: "none",
-                  background: "none",
-                  color: "#2563eb",
-                  cursor: "pointer",
-                  fontWeight: "600",
-                }}
-              >
-                Resend OTP
-              </button>
-            </p>
-
-            <Link
-              to="/login"
-              className="auth-back"
-              onClick={() => window.location.reload()}
-            >
-              Back to login
-            </Link>
-          </>
-        )}
-      </div>
-    </div>
+        <p className="ql-sr-only" role="status">
+          {isLoading ? "Please wait." : ""}
+        </p>
+      </form>
+    </AuthLayout>
   );
 }

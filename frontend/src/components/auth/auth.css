@@ -1,0 +1,387 @@
+/*
+ * QueueLess authentication components
+ * ---------------------------------------------------------------------------
+ * Every selector is namespaced "ql-auth" / "ql-otp", so nothing here can
+ * affect an existing screen. Values come from styles/tokens.css (Phase 1).
+ * The older .auth-* rules in App.css are left untouched.
+ */
+
+/* =========================================================================
+   Page shell
+   ========================================================================= */
+.ql-auth {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--ql-surface-muted);
+}
+
+/* ----- Brand panel (wide screens only) ----- */
+.ql-auth__aside {
+  display: none;
+}
+
+.ql-auth__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ql-space-3);
+  color: var(--ql-navy-900);
+  font-family: var(--ql-font-heading);
+  font-size: var(--ql-text-xl);
+  font-weight: var(--ql-weight-extrabold);
+  letter-spacing: -0.5px;
+  line-height: var(--ql-leading-tight);
+}
+.ql-auth__brand-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: #fff;
+  background: var(--ql-teal-500);
+  border-radius: var(--ql-radius-lg);
+}
+.ql-auth__brand-accent {
+  color: var(--ql-teal-500);
+}
+.ql-auth__brand--light {
+  color: #fff;
+}
+.ql-auth__brand--compact {
+  margin-bottom: var(--ql-space-8);
+}
+
+/* ----- Form side ----- */
+.ql-auth__main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ql-space-8) var(--ql-space-5);
+}
+.ql-auth__panel {
+  width: 100%;
+  max-width: 440px;
+  padding: var(--ql-space-8);
+  background: var(--ql-surface);
+  border: 1px solid var(--ql-border);
+  border-radius: var(--ql-radius-xl);
+  box-shadow: var(--ql-shadow-md);
+}
+
+.ql-auth__header {
+  margin-bottom: var(--ql-space-6);
+}
+.ql-auth__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--ql-space-4);
+  color: var(--ql-teal-600);
+  background: var(--ql-teal-50);
+  border-radius: var(--ql-radius-lg);
+}
+.ql-auth__title {
+  font-family: var(--ql-font-heading);
+  font-size: var(--ql-text-2xl);
+  font-weight: var(--ql-weight-extrabold);
+  line-height: var(--ql-leading-tight);
+  letter-spacing: -0.5px;
+  color: var(--ql-navy-900);
+}
+.ql-auth__description {
+  margin-top: var(--ql-space-2);
+  font-size: var(--ql-text-base);
+  line-height: var(--ql-leading-relaxed);
+  color: var(--ql-text-muted);
+  overflow-wrap: anywhere;
+}
+.ql-auth__description strong {
+  color: var(--ql-navy-900);
+  font-weight: var(--ql-weight-bold);
+}
+
+/* ----- Form ----- */
+.ql-auth__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ql-space-5);
+}
+.ql-auth__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ql-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* ----- Footer links ----- */
+.ql-auth__footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ql-space-3);
+  margin-top: var(--ql-space-6);
+  font-size: var(--ql-text-sm);
+  color: var(--ql-text-muted);
+  text-align: center;
+}
+.ql-auth__footer a {
+  color: var(--ql-teal-600);
+  font-weight: var(--ql-weight-bold);
+}
+.ql-auth__footer a:hover {
+  text-decoration: underline;
+}
+.ql-auth__footer a.ql-auth__back {
+  color: var(--ql-text-muted);
+  font-weight: var(--ql-weight-medium);
+}
+.ql-auth__footer a.ql-auth__back:hover {
+  color: var(--ql-teal-600);
+}
+
+/* =========================================================================
+   Alerts
+   ========================================================================= */
+.ql-auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ql-space-3);
+  margin-bottom: var(--ql-space-5);
+  padding: var(--ql-space-3) var(--ql-space-4);
+  font-size: var(--ql-text-sm);
+  line-height: var(--ql-leading-normal);
+  border: 1px solid;
+  border-radius: var(--ql-radius-md);
+}
+.ql-auth-alert > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.ql-auth-alert > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ql-auth-alert--error {
+  color: var(--ql-danger-fg);
+  background: var(--ql-danger-bg);
+  border-color: color-mix(in srgb, var(--ql-danger-fg) 25%, #fff);
+}
+.ql-auth-alert--success {
+  color: var(--ql-success-fg);
+  background: var(--ql-success-bg);
+  border-color: color-mix(in srgb, var(--ql-success-fg) 25%, #fff);
+}
+
+/* =========================================================================
+   OTP input
+   ========================================================================= */
+.ql-otp {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.ql-otp__legend {
+  margin-bottom: var(--ql-space-3);
+  padding: 0;
+  font-size: var(--ql-text-sm);
+  font-weight: var(--ql-weight-semibold);
+  color: var(--ql-navy-900);
+}
+.ql-otp__boxes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--ql-space-2);
+}
+.ql-otp__box {
+  width: 100%;
+  min-width: 0;
+  height: 56px;
+  padding: 0;
+  font-family: var(--ql-font-heading);
+  font-size: var(--ql-text-xl);
+  font-weight: var(--ql-weight-extrabold);
+  color: var(--ql-navy-900);
+  text-align: center;
+  caret-color: var(--ql-teal-500);
+  background: var(--ql-surface);
+  border: 1px solid var(--ql-border-strong);
+  border-radius: var(--ql-radius-md);
+  transition:
+    border-color var(--ql-transition-base),
+    background-color var(--ql-transition-base),
+    box-shadow var(--ql-transition-base);
+}
+.ql-otp__box:hover:not(:disabled) {
+  border-color: var(--ql-text-muted);
+}
+.ql-otp__box:focus-visible {
+  outline: 2px solid var(--ql-focus-color);
+  outline-offset: 0;
+  border-color: var(--ql-focus-color);
+}
+.ql-otp__box.is-filled {
+  background: var(--ql-teal-50);
+  border-color: var(--ql-teal-500);
+}
+.ql-otp__box.is-invalid {
+  color: var(--ql-danger-fg);
+  background: var(--ql-danger-bg);
+  border-color: var(--ql-danger-fg);
+}
+.ql-otp__box.is-invalid:focus-visible {
+  outline-color: var(--ql-danger-fg);
+}
+.ql-otp__box:disabled {
+  color: var(--ql-text-muted);
+  background: var(--ql-surface-muted);
+  cursor: not-allowed;
+}
+
+.ql-otp-resend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ql-space-1) var(--ql-space-2);
+  margin-top: var(--ql-space-5);
+  font-size: var(--ql-text-sm);
+  color: var(--ql-text-muted);
+  text-align: center;
+}
+.ql-otp-resend .ql-button {
+  color: var(--ql-teal-600);
+  font-variant-numeric: tabular-nums;
+}
+.ql-otp-resend .ql-button:disabled {
+  color: var(--ql-text-muted);
+  opacity: 1;
+}
+
+/* =========================================================================
+   Full-screen loading
+   ========================================================================= */
+.ql-auth-loading {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ql-space-4);
+  color: var(--ql-navy-900);
+  font-weight: var(--ql-weight-bold);
+}
+.ql-auth-loading__spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--ql-teal-100);
+  border-top-color: var(--ql-teal-500);
+  border-radius: var(--ql-radius-full);
+  animation: ql-spin 0.8s linear infinite;
+}
+
+/* =========================================================================
+   Wide screens: brand panel beside the form
+   ========================================================================= */
+@media (min-width: 960px) {
+  .ql-auth {
+    grid-template-columns: minmax(360px, 5fr) minmax(0, 6fr);
+  }
+
+  .ql-auth__aside {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--ql-space-10);
+    height: 100vh;
+    height: 100dvh;
+    padding: var(--ql-space-12);
+    color: #fff;
+    background:
+      radial-gradient(
+        circle at 85% 8%,
+        color-mix(in srgb, var(--ql-teal-500) 35%, transparent),
+        transparent 55%
+      ),
+      linear-gradient(160deg, var(--ql-navy-900), var(--ql-navy-700));
+  }
+
+  .ql-auth__pitch-title {
+    max-width: 14ch;
+    font-family: var(--ql-font-heading);
+    font-size: 2.5rem;
+    font-weight: var(--ql-weight-extrabold);
+    line-height: 1.15;
+    letter-spacing: -1.2px;
+  }
+  .ql-auth__points {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ql-space-4);
+    margin-top: var(--ql-space-8);
+    list-style: none;
+  }
+  .ql-auth__points li {
+    display: flex;
+    align-items: center;
+    gap: var(--ql-space-3);
+    font-size: var(--ql-text-md);
+    color: rgba(255, 255, 255, 0.88);
+  }
+  .ql-auth__point-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    color: var(--ql-teal-100);
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: var(--ql-radius-md);
+  }
+  .ql-auth__aside-note {
+    font-size: var(--ql-text-sm);
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  /* The panel is no longer a floating card: the split layout frames it. */
+  .ql-auth__panel {
+    padding: var(--ql-space-2);
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  .ql-auth__brand--compact {
+    display: none;
+  }
+}
+
+/* =========================================================================
+   Small screens
+   ========================================================================= */
+@media (max-width: 500px) {
+  .ql-auth__main {
+    padding: var(--ql-space-4);
+  }
+  .ql-auth__panel {
+    padding: var(--ql-space-6) var(--ql-space-5);
+  }
+  .ql-auth__title {
+    font-size: var(--ql-text-xl);
+  }
+  .ql-otp__boxes {
+    gap: 6px;
+  }
+  .ql-otp__box {
+    height: 50px;
+  }
+}
