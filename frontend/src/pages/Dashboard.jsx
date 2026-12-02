@@ -25,6 +25,7 @@ import {
 
 import { logout } from "../features/authSlice";
 import api from "../services/api";
+import { SOCKET_URL } from "../config/env";
 import "./DashboardDepartmentAssignment.css";
 
 function Dashboard({ title }) {
@@ -557,7 +558,7 @@ useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
 
-    const socket = io("http://localhost:5000", {
+    const socket = io(SOCKET_URL, {
       auth: { token },
     });
 
@@ -591,7 +592,7 @@ useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
 
-    const socket = io("http://localhost:5000", {
+    const socket = io(SOCKET_URL, {
       auth: { token },
     });
 
