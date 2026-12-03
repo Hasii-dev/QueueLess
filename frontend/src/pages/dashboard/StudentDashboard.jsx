@@ -7,14 +7,28 @@ import {
   CheckCircle2,
   RefreshCw,
   PlusCircle,
-  Radio,
+  LayoutDashboard,
 } from "lucide-react";
 
 import api from "../../services/api";
 import useQueueSocket from "../../hooks/useQueueSocket";
-import DashboardHeader from "../../components/dashboard/DashboardHeader";
 import DashboardAlerts from "../../components/dashboard/DashboardAlerts";
-import getStatusClass from "../../components/dashboard/getStatusClass";
+import { getAppointmentProgress } from "../../utils/appointmentProgress";
+import { Button, Card, EmptyState, StatCard } from "../../components/ui";
+import DashboardShell from "../../components/student/DashboardShell";
+import ConnectionStatus from "../../components/student/ConnectionStatus";
+import BookingForm from "../../components/student/BookingForm";
+import AppointmentCard from "../../components/student/AppointmentCard";
+import AppointmentListSkeleton from "../../components/student/AppointmentListSkeleton";
+import TurnBanner from "../../components/student/TurnBanner";
+import "../../components/student/student.css";
+
+// In-page anchors only (no routes). The ids match the sections rendered below.
+const NAV_ITEMS = [
+  { id: "sd-overview", label: "Overview", icon: <LayoutDashboard size={18} /> },
+  { id: "book-appointment", label: "Book Appointment", icon: <PlusCircle size={18} /> },
+  { id: "my-appointments", label: "My Appointments", icon: <Ticket size={18} /> },
+];
 
 function StudentDashboard() {
   const { user } = useSelector((state) => state.auth);
@@ -28,13 +42,17 @@ function StudentDashboard() {
   const [booking, setBooking] = useState(false);
 
   // Shared state
+  // `loading` is true only until the first load finishes (skeletons).
+  // `refreshing` is true while any later reload runs (socket update,
+  // reconnect, manual refresh, after booking); cards stay visible then.
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const loadDashboard = useCallback(async () => {
     try {
-      setLoading(true);
+      setRefreshing(true);
       setError("");
 
       const [departmentResponse, appointmentResponse] = await Promise.all([
@@ -48,6 +66,7 @@ function StudentDashboard() {
       setError(err.response?.data?.message || "Unable to load dashboard data.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -102,10 +121,15 @@ function StudentDashboard() {
 
   // ---------------- LIVE UPDATES ----------------
 
-  useQueueSocket({
+  const { status: connectionStatus } = useQueueSocket({
     enabled: user?.role === "student",
     onConnect: () => {
       console.log("Connected to QueueLess live updates!");
+    },
+    // After a dropped connection comes back, refetch once so updates that
+    // arrived while offline are not missed.
+    onReconnect: () => {
+      loadDashboard();
     },
     onQueueUpdate: (data) => {
       setSuccess(data.message || "Your appointment status has been updated!");
@@ -121,8 +145,9 @@ function StudentDashboard() {
     (appointment) => appointment.appointment_status === "booked",
   ).length;
 
+  // Strict rule, shared with the cards: completed AND served.
   const completedAppointments = appointments.filter(
-    (appointment) => appointment.appointment_status === "completed",
+    (appointment) => getAppointmentProgress(appointment).state === "completed",
   ).length;
 
   const pendingStudentAppointments = appointments.filter(
@@ -130,238 +155,126 @@ function StudentDashboard() {
   ).length;
 
   return (
-    <div className="student-dashboard">
-      <DashboardHeader />
-
-      <main className="student-dashboard-content">
-        <section className="student-welcome">
+    <DashboardShell
+      navItems={NAV_ITEMS}
+      connection={<ConnectionStatus status={connectionStatus} />}
+    >
+      <section
+        id="sd-overview"
+        className="sd-overview"
+        aria-labelledby="sd-welcome-title"
+      >
+        <div className="sd-welcome">
           <div>
-            <span className="section-tag">STUDENT PORTAL</span>
-            <h1>Welcome back, {user?.full_name}!</h1>
-            <p>
+            <span className="sd-welcome__eyebrow">STUDENT PORTAL</span>
+            <h1 className="sd-welcome__title" id="sd-welcome-title">
+              Welcome back, {user?.full_name}!
+            </h1>
+            <p className="sd-welcome__text">
               Manage your university appointments and track your queue from one
               place.
             </p>
-
-            <div className="live-connection-label">
-              <Radio size={15} />
-              Live queue tracking enabled
-            </div>
           </div>
 
-          <div className="student-welcome-icon">
-            <CalendarDays size={36} />
-          </div>
-        </section>
+          <span className="sd-welcome__icon" aria-hidden="true">
+            <CalendarDays size={34} />
+          </span>
+        </div>
 
         <DashboardAlerts error={error} success={success} />
 
-        <section className="student-stats">
-          <div className="student-stat-card">
-            <div className="student-stat-icon blue-stat">
-              <CalendarDays size={22} />
-            </div>
-            <div>
-              <span>Total Appointments</span>
-              <h2>{appointments.length}</h2>
-            </div>
-          </div>
+        <TurnBanner appointments={appointments} />
 
-          <div className="student-stat-card">
-            <div className="student-stat-icon orange-stat">
-              <Clock size={22} />
-            </div>
-            <div>
-              <span>Active Appointments</span>
-              <h2>{activeAppointments}</h2>
-            </div>
-          </div>
-
-          <div className="student-stat-card">
-            <div className="student-stat-icon green-stat">
-              <CheckCircle2 size={22} />
-            </div>
-            <div>
-              <span>Completed</span>
-              <h2>{completedAppointments}</h2>
-            </div>
-          </div>
-        </section>
+        <div className="sd-stats">
+          <StatCard
+            tone="info"
+            icon={<CalendarDays size={22} />}
+            label="Total Appointments"
+            value={appointments.length}
+            loading={loading}
+          />
+          <StatCard
+            tone="warning"
+            icon={<Clock size={22} />}
+            label="Active Appointments"
+            value={activeAppointments}
+            loading={loading}
+          />
+          <StatCard
+            tone="success"
+            icon={<CheckCircle2 size={22} />}
+            label="Completed"
+            value={completedAppointments}
+            loading={loading}
+          />
+        </div>
 
         {pendingStudentAppointments > 0 && (
-          <div className="dashboard-message success-message">
-            <Clock size={18} />
+          <div className="sd-notice" role="status">
+            <Clock size={18} aria-hidden="true" />
             You have {pendingStudentAppointments} appointment request(s) waiting
             for staff approval.
           </div>
         )}
+      </section>
 
-        <section className="student-panel" id="book-appointment">
-          <div className="student-panel-heading">
-            <div>
-              <span className="section-tag">NEW APPOINTMENT</span>
-              <h2>Book an Appointment</h2>
-              <p>
-                Choose your department and preferred appointment time. Your
-                request will be reviewed by staff.
-              </p>
-            </div>
+      <BookingForm
+        departments={departments}
+        departmentId={departmentId}
+        onDepartmentChange={setDepartmentId}
+        appointmentTime={appointmentTime}
+        onAppointmentTimeChange={setAppointmentTime}
+        purpose={purpose}
+        onPurposeChange={setPurpose}
+        onSubmit={handleBooking}
+        booking={booking}
+        loading={loading || refreshing}
+      />
 
-            <span className="panel-heading-icon">
-              <PlusCircle size={25} />
-            </span>
-          </div>
-
-          <form className="appointment-form" onSubmit={handleBooking}>
-            <div className="form-field">
-              <label htmlFor="department">Select Department</label>
-              <select
-                id="department"
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                required
-              >
-                <option value="">Choose a department</option>
-                {departments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="appointment-time">Appointment Date & Time</label>
-              <input
-                id="appointment-time"
-                type="datetime-local"
-                value={appointmentTime}
-                min={new Date(
-                  Date.now() - new Date().getTimezoneOffset() * 60000,
-                )
-                  .toISOString()
-                  .slice(0, 16)}
-                onChange={(e) => setAppointmentTime(e.target.value)}
-                required
+      <Card
+        id="my-appointments"
+        className="sd-section"
+        aria-busy={refreshing || undefined}
+        headingLevel={2}
+        title="My Appointments"
+        subtitle="View your appointment requests, approval status, and queue tokens."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<RefreshCw size={16} />}
+            onClick={loadDashboard}
+            loading={refreshing}
+            disabled={loading}
+            aria-label="Refresh appointments"
+            title="Refresh appointments"
+          />
+        }
+      >
+        {loading ? (
+          <AppointmentListSkeleton />
+        ) : appointments.length === 0 ? (
+          <EmptyState
+            icon={<Ticket size={28} />}
+            title="No appointments yet"
+            description="Submit your first appointment request using the form above."
+          />
+        ) : (
+          <div className="sd-appointment-list">
+            {appointments.map((appointment) => (
+              <AppointmentCard
+                key={appointment.appointment_id}
+                appointment={appointment}
               />
-            </div>
-
-            <div className="form-field form-field-full">
-              <label htmlFor="purpose">Purpose of Visit</label>
-              <textarea
-                id="purpose"
-                rows="3"
-                placeholder="Example: Document verification"
-                value={purpose}
-                onChange={(e) => setPurpose(e.target.value)}
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="book-appointment-btn"
-              disabled={booking || loading}
-            >
-              {booking ? "Submitting..." : "Submit Appointment Request"}
-              {!booking && <CalendarDays size={18} />}
-            </button>
-          </form>
-        </section>
-
-        <section className="student-panel appointments-panel">
-          <div className="student-panel-heading">
-            <div>
-              <span className="section-tag">YOUR RECORDS</span>
-              <h2>My Appointments</h2>
-              <p>
-                View your appointment requests, approval status, and queue
-                tokens.
-              </p>
-            </div>
-
-            <button
-              className="refresh-button"
-              onClick={loadDashboard}
-              disabled={loading}
-              title="Refresh appointments"
-            >
-              <RefreshCw size={18} />
-            </button>
+            ))}
           </div>
+        )}
+      </Card>
 
-          {loading ? (
-            <div className="dashboard-empty">Loading your appointments...</div>
-          ) : appointments.length === 0 ? (
-            <div className="dashboard-empty">
-              <Ticket size={35} />
-              <h3>No appointments yet</h3>
-              <p>Submit your first appointment request using the form above.</p>
-            </div>
-          ) : (
-            <div className="appointments-list">
-              {appointments.map((appointment) => (
-                <article
-                  className="appointment-card"
-                  key={appointment.appointment_id}
-                >
-                  <div className="appointment-card-main">
-                    <div className="appointment-department-icon">
-                      <CalendarDays size={22} />
-                    </div>
-
-                    <div className="appointment-details">
-                      <h3>{appointment.department_name}</h3>
-                      <p>
-                        <strong>Purpose:</strong>{" "}
-                        {appointment.purpose || "Not specified"}
-                      </p>
-                      <p>
-                        <Clock size={14} />
-                        {new Date(
-                          appointment.appointment_time,
-                        ).toLocaleString()}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="appointment-card-side">
-                    <span
-                      className={`appointment-status ${getStatusClass(
-                        appointment.appointment_status,
-                      )}`}
-                    >
-                      {appointment.appointment_status}
-                    </span>
-
-                    <div className="appointment-token">
-                      <span>QUEUE TOKEN</span>
-                      <strong>
-                        {appointment.token_number != null
-                          ? `#${appointment.token_number}`
-                          : appointment.appointment_status === "rejected"
-                            ? "No token"
-                            : appointment.appointment_status === "pending"
-                              ? "Awaiting approval"
-                              : "Not available"}
-                      </strong>
-                    </div>
-
-                    <span className="queue-status-text">
-                      Queue: {appointment.queue_status || "Not available"}
-                    </span>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <footer className="student-dashboard-footer">
-          QueueLess — University Queue Management System
-        </footer>
-      </main>
-    </div>
+      <footer className="sd-footer">
+        QueueLess — University Queue Management System
+      </footer>
+    </DashboardShell>
   );
 }
 
