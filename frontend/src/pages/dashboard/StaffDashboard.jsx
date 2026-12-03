@@ -6,20 +6,30 @@ import {
   CheckCircle2,
   XCircle,
   RefreshCw,
-  Radio,
   Users,
   PhoneCall,
   UserCheck,
   SkipForward,
   Building2,
   ClipboardList,
+  LayoutDashboard,
 } from "lucide-react";
 
 import api from "../../services/api";
 import useQueueSocket from "../../hooks/useQueueSocket";
-import DashboardHeader from "../../components/dashboard/DashboardHeader";
 import DashboardAlerts from "../../components/dashboard/DashboardAlerts";
 import getStatusClass from "../../components/dashboard/getStatusClass";
+import { StatCard } from "../../components/ui";
+import StaffShell from "../../components/staff/StaffShell";
+import ConnectionStatus from "../../components/student/ConnectionStatus";
+import "../../components/staff/staff.css";
+
+// In-page anchors only (no routes). The ids match the sections rendered below.
+const NAV_ITEMS = [
+  { id: "st-overview", label: "Overview", icon: <LayoutDashboard size={18} /> },
+  { id: "pending-requests", label: "Pending Requests", icon: <ClipboardList size={18} /> },
+  { id: "department-queue", label: "Department Queue", icon: <Users size={18} /> },
+];
 
 // ---------------- QUEUE ITEM HELPERS ----------------
 // The API can return slightly different field names, so these normalise them.
@@ -212,7 +222,7 @@ function StaffDashboard() {
 
   // ---------------- LIVE UPDATES ----------------
 
-  useQueueSocket({
+  const { status: connectionStatus } = useQueueSocket({
     enabled: user?.role === "staff",
     onQueueUpdate: () => {
       loadStaffData();
@@ -235,345 +245,341 @@ function StaffDashboard() {
   ).length;
 
   return (
-      <div className="staff-dashboard">
-        <DashboardHeader />
+    <StaffShell
+      navItems={NAV_ITEMS}
+      connection={<ConnectionStatus status={connectionStatus} />}
+    >
+      <section
+        id="st-overview"
+        className="sd-overview"
+        aria-labelledby="st-welcome-title"
+      >
+        <div className="sd-welcome">
+          <div>
+            <span className="sd-welcome__eyebrow">STAFF PORTAL</span>
+            <h1 className="sd-welcome__title" id="st-welcome-title">
+              Welcome, {user?.full_name}!
+            </h1>
+            <p className="sd-welcome__text">
+              Review student appointment requests and manage your department
+              queue.
+            </p>
+          </div>
 
-        <main className="staff-dashboard-content">
-          <section className="staff-welcome">
-            <div>
-              <span className="section-tag">STAFF PORTAL</span>
-              <h1>Welcome, {user?.full_name}!</h1>
-              <p>
-                Review student appointment requests and manage your department
-                queue.
-              </p>
-              <div className="live-connection-label">
-                <Radio size={15} />
-                Live queue updates enabled
-              </div>
-            </div>
+          <span className="sd-welcome__icon" aria-hidden="true">
+            <Building2 size={34} />
+          </span>
+        </div>
 
-            <div className="staff-welcome-icon">
-              <Building2 size={38} />
-            </div>
-          </section>
+        <DashboardAlerts error={error} success={success} />
 
-          <DashboardAlerts error={error} success={success} />
+        <div className="st-stats">
+          <StatCard
+            tone="info"
+            icon={<Users size={22} />}
+            label="Total Queue Entries"
+            value={staffQueue.length}
+          />
+          <StatCard
+            tone="warning"
+            icon={<Clock size={22} />}
+            label="Waiting"
+            value={waitingCount}
+          />
+          <StatCard
+            tone="violet"
+            icon={<PhoneCall size={22} />}
+            label="Currently Called"
+            value={calledCount}
+          />
+          <StatCard
+            tone="success"
+            icon={<CheckCircle2 size={22} />}
+            label="Served"
+            value={servedCount}
+          />
+        </div>
+      </section>
 
-          <section className="staff-stats">
-            <div className="staff-stat-card">
-              <div className="staff-stat-icon blue-stat">
-                <Users size={23} />
-              </div>
-              <div>
-                <span>Total Queue Entries</span>
-                <h2>{staffQueue.length}</h2>
-              </div>
-            </div>
+      <section
+        id="pending-requests"
+        className="staff-panel st-panel"
+        aria-label="Pending appointment requests"
+      >
+        <div className="staff-panel-heading">
+          <div>
+            <span className="section-tag">APPOINTMENT APPROVAL</span>
+            <h2>
+              Pending Appointment Requests
+              {pendingRequests.length > 0 && (
+                <span className="pending-count-badge">
+                  {pendingRequests.length}
+                </span>
+              )}
+            </h2>
+            <p>
+              Review requests and approve or reject student appointments.
+            </p>
+          </div>
 
-            <div className="staff-stat-card">
-              <div className="staff-stat-icon orange-stat">
-                <Clock size={23} />
-              </div>
-              <div>
-                <span>Waiting</span>
-                <h2>{waitingCount}</h2>
-              </div>
-            </div>
+          <button
+            className="refresh-button"
+            onClick={loadStaffData}
+            disabled={staffLoading || staffActionLoading}
+            title="Refresh requests"
+          >
+            <RefreshCw size={18} />
+          </button>
+        </div>
 
-            <div className="staff-stat-card">
-              <div className="staff-stat-icon purple-stat">
-                <PhoneCall size={23} />
-              </div>
-              <div>
-                <span>Currently Called</span>
-                <h2>{calledCount}</h2>
-              </div>
-            </div>
+        {staffLoading ? (
+          <div className="dashboard-empty">
+            Loading appointment requests...
+          </div>
+        ) : pendingRequests.length === 0 ? (
+          <div className="dashboard-empty">
+            <ClipboardList size={36} />
+            <h3>No pending requests</h3>
+            <p>New student appointment requests will appear here.</p>
+          </div>
+        ) : (
+          <div className="staff-table-wrapper">
+            <table className="staff-queue-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Department</th>
+                  <th>Purpose</th>
+                  <th>Appointment Time</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
 
-            <div className="staff-stat-card">
-              <div className="staff-stat-icon green-stat">
-                <CheckCircle2 size={23} />
-              </div>
-              <div>
-                <span>Served</span>
-                <h2>{servedCount}</h2>
-              </div>
-            </div>
-          </section>
+              <tbody>
+                {pendingRequests.map((request) => (
+                  <tr key={request.appointment_id}>
+                    <td>
+                      <div className="staff-student-name">
+                        <UserRound size={16} />
+                        <span>{request.student_name}</span>
+                      </div>
+                      <small>{request.student_email}</small>
+                    </td>
 
-          <section className="staff-panel">
-            <div className="staff-panel-heading">
-              <div>
-                <span className="section-tag">APPOINTMENT APPROVAL</span>
-                <h2>
-                  Pending Appointment Requests
-                  {pendingRequests.length > 0 && (
-                    <span className="pending-count-badge">
-                      {pendingRequests.length}
-                    </span>
-                  )}
-                </h2>
-                <p>
-                  Review requests and approve or reject student appointments.
-                </p>
-              </div>
+                    <td>{request.department_name}</td>
 
-              <button
-                className="refresh-button"
-                onClick={loadStaffData}
-                disabled={staffLoading || staffActionLoading}
-                title="Refresh requests"
-              >
-                <RefreshCw size={18} />
-              </button>
-            </div>
+                    <td>{request.purpose || "Not specified"}</td>
 
-            {staffLoading ? (
-              <div className="dashboard-empty">
-                Loading appointment requests...
-              </div>
-            ) : pendingRequests.length === 0 ? (
-              <div className="dashboard-empty">
-                <ClipboardList size={36} />
-                <h3>No pending requests</h3>
-                <p>New student appointment requests will appear here.</p>
-              </div>
-            ) : (
-              <div className="staff-table-wrapper">
-                <table className="staff-queue-table">
-                  <thead>
-                    <tr>
-                      <th>Student</th>
-                      <th>Department</th>
-                      <th>Purpose</th>
-                      <th>Appointment Time</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
+                    <td>
+                      {request.appointment_time
+                        ? new Date(
+                            request.appointment_time,
+                          ).toLocaleString()
+                        : "—"}
+                    </td>
 
-                  <tbody>
-                    {pendingRequests.map((request) => (
-                      <tr key={request.appointment_id}>
-                        <td>
-                          <div className="staff-student-name">
-                            <UserRound size={16} />
-                            <span>{request.student_name}</span>
-                          </div>
-                          <small>{request.student_email}</small>
-                        </td>
+                    <td>
+                      <span className="appointment-status status-booked">
+                        Pending
+                      </span>
+                    </td>
 
-                        <td>{request.department_name}</td>
+                    <td>
+                      <div className="staff-row-actions">
+                        <button
+                          className="serve-button"
+                          onClick={() =>
+                            handleApproveAppointment(request.appointment_id)
+                          }
+                          disabled={staffActionLoading}
+                        >
+                          <CheckCircle2 size={15} />
+                          Approve
+                        </button>
 
-                        <td>{request.purpose || "Not specified"}</td>
+                        <button
+                          className="skip-button"
+                          onClick={() =>
+                            handleRejectAppointment(request.appointment_id)
+                          }
+                          disabled={staffActionLoading}
+                        >
+                          <XCircle size={15} />
+                          Reject
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-                        <td>
-                          {request.appointment_time
-                            ? new Date(
-                                request.appointment_time,
-                              ).toLocaleString()
-                            : "—"}
-                        </td>
+        )}
+      </section>
 
-                        <td>
-                          <span className="appointment-status status-booked">
-                            Pending
-                          </span>
-                        </td>
+      <section
+        id="department-queue"
+        className="staff-panel st-panel"
+        aria-label="Department queue"
+      >
+        <div className="staff-panel-heading">
+          <div>
+            <span className="section-tag">QUEUE CONTROL</span>
+            <h2>Department Queue</h2>
+            <p>Call the next student and update their queue status.</p>
+          </div>
 
-                        <td>
-                          <div className="staff-row-actions">
+          <button
+            className="refresh-button"
+            onClick={loadStaffData}
+            disabled={staffLoading || staffActionLoading}
+            title="Refresh queue"
+          >
+            <RefreshCw size={18} />
+          </button>
+        </div>
+
+        <div className="staff-queue-action">
+          <div>
+            <h3>Ready for the next student?</h3>
+            <p>
+              The next waiting student in your department will be called.
+            </p>
+          </div>
+
+          <button
+            className="call-next-button"
+            onClick={handleCallNext}
+            disabled={
+              staffActionLoading || staffLoading || waitingCount === 0
+            }
+          >
+            <PhoneCall size={18} />
+            {staffActionLoading ? "Processing..." : "Call Next Student"}
+          </button>
+        </div>
+
+        {staffLoading ? (
+          <div className="dashboard-empty">Loading department queue...</div>
+        ) : staffQueue.length === 0 ? (
+          <div className="dashboard-empty">
+            <ClipboardList size={36} />
+            <h3>No queue entries found</h3>
+            <p>Approved student appointments will appear here.</p>
+          </div>
+        ) : (
+          <div className="staff-table-wrapper">
+            <table className="staff-queue-table">
+              <thead>
+                <tr>
+                  <th>Token</th>
+                  <th>Student</th>
+                  <th>Purpose</th>
+                  <th>Appointment</th>
+                  <th>Queue Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {staffQueue.map((item, index) => {
+                  const status = getQueueStatus(item);
+                  const queueId = getQueueId(item);
+                  const tokenNumber = getTokenNumber(item);
+
+                  return (
+                    <tr key={queueId || index}>
+                      <td>
+                        <strong className="staff-token">
+                          #{tokenNumber}
+                        </strong>
+                      </td>
+
+                      <td>
+                        <div className="staff-student-name">
+                          <UserRound size={16} />
+                          <span>{getStudentName(item)}</span>
+                        </div>
+                        <small>
+                          {item.student_email || item.email || ""}
+                        </small>
+                      </td>
+
+                      <td>{item.purpose || "Not specified"}</td>
+
+                      <td>
+                        {item.appointment_time
+                          ? new Date(item.appointment_time).toLocaleString()
+                          : "—"}
+                      </td>
+
+                      <td>
+                        <span
+                          className={`appointment-status ${getStatusClass(
+                            status,
+                          )}`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="staff-row-actions">
+                          {status === "called" && (
                             <button
                               className="serve-button"
                               onClick={() =>
-                                handleApproveAppointment(request.appointment_id)
+                                handleQueueStatus(queueId, "served")
                               }
                               disabled={staffActionLoading}
                             >
-                              <CheckCircle2 size={15} />
-                              Approve
+                              <UserCheck size={15} />
+                              Served
                             </button>
+                          )}
 
+                          {status === "waiting" && (
                             <button
                               className="skip-button"
                               onClick={() =>
-                                handleRejectAppointment(request.appointment_id)
+                                handleQueueStatus(queueId, "skipped")
                               }
                               disabled={staffActionLoading}
                             >
-                              <XCircle size={15} />
-                              Reject
+                              <SkipForward size={15} />
+                              Skip
                             </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                          )}
 
-            )}
-          </section>
-
-          <section className="staff-panel">
-            <div className="staff-panel-heading">
-              <div>
-                <span className="section-tag">QUEUE CONTROL</span>
-                <h2>Department Queue</h2>
-                <p>Call the next student and update their queue status.</p>
-              </div>
-
-              <button
-                className="refresh-button"
-                onClick={loadStaffData}
-                disabled={staffLoading || staffActionLoading}
-                title="Refresh queue"
-              >
-                <RefreshCw size={18} />
-              </button>
-            </div>
-
-            <div className="staff-queue-action">
-              <div>
-                <h3>Ready for the next student?</h3>
-                <p>
-                  The next waiting student in your department will be called.
-                </p>
-              </div>
-
-              <button
-                className="call-next-button"
-                onClick={handleCallNext}
-                disabled={
-                  staffActionLoading || staffLoading || waitingCount === 0
-                }
-              >
-                <PhoneCall size={18} />
-                {staffActionLoading ? "Processing..." : "Call Next Student"}
-              </button>
-            </div>
-
-            {staffLoading ? (
-              <div className="dashboard-empty">Loading department queue...</div>
-            ) : staffQueue.length === 0 ? (
-              <div className="dashboard-empty">
-                <ClipboardList size={36} />
-                <h3>No queue entries found</h3>
-                <p>Approved student appointments will appear here.</p>
-              </div>
-            ) : (
-              <div className="staff-table-wrapper">
-                <table className="staff-queue-table">
-                  <thead>
-                    <tr>
-                      <th>Token</th>
-                      <th>Student</th>
-                      <th>Purpose</th>
-                      <th>Appointment</th>
-                      <th>Queue Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {staffQueue.map((item, index) => {
-                      const status = getQueueStatus(item);
-                      const queueId = getQueueId(item);
-                      const tokenNumber = getTokenNumber(item);
-
-                      return (
-                        <tr key={queueId || index}>
-                          <td>
-                            <strong className="staff-token">
-                              #{tokenNumber}
-                            </strong>
-                          </td>
-
-                          <td>
-                            <div className="staff-student-name">
-                              <UserRound size={16} />
-                              <span>{getStudentName(item)}</span>
-                            </div>
-                            <small>
-                              {item.student_email || item.email || ""}
-                            </small>
-                          </td>
-
-                          <td>{item.purpose || "Not specified"}</td>
-
-                          <td>
-                            {item.appointment_time
-                              ? new Date(item.appointment_time).toLocaleString()
-                              : "—"}
-                          </td>
-
-                          <td>
-                            <span
-                              className={`appointment-status ${getStatusClass(
-                                status,
-                              )}`}
-                            >
-                              {status}
+                          {status === "served" && (
+                            <span className="staff-done-label">
+                              <CheckCircle2 size={15} />
+                              Completed
                             </span>
-                          </td>
+                          )}
 
-                          <td>
-                            <div className="staff-row-actions">
-                              {status === "called" && (
-                                <button
-                                  className="serve-button"
-                                  onClick={() =>
-                                    handleQueueStatus(queueId, "served")
-                                  }
-                                  disabled={staffActionLoading}
-                                >
-                                  <UserCheck size={15} />
-                                  Served
-                                </button>
-                              )}
+                          {status === "skipped" && (
+                            <span className="staff-skipped-label">
+                              Skipped
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
-                              {status === "waiting" && (
-                                <button
-                                  className="skip-button"
-                                  onClick={() =>
-                                    handleQueueStatus(queueId, "skipped")
-                                  }
-                                  disabled={staffActionLoading}
-                                >
-                                  <SkipForward size={15} />
-                                  Skip
-                                </button>
-                              )}
-
-                              {status === "served" && (
-                                <span className="staff-done-label">
-                                  <CheckCircle2 size={15} />
-                                  Completed
-                                </span>
-                              )}
-
-                              {status === "skipped" && (
-                                <span className="staff-skipped-label">
-                                  Skipped
-                                </span>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <footer className="student-dashboard-footer">
-            QueueLess — University Queue Management System
-          </footer>
-        </main>
-      </div>
+      <footer className="sd-footer">
+        QueueLess — University Queue Management System
+      </footer>
+    </StaffShell>
   );
 }
 
