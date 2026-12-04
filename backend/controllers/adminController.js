@@ -32,6 +32,14 @@ const getAllUsers = async (req, res) => {
 const updateUserRole = async (req, res) => {
   try {
     const { user_id } = req.params;
+    const userId = Number(user_id);
+
+if (!Number.isInteger(userId) || userId <= 0) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid user ID.",
+  });
+}
     const { role } = req.body;
 
     const allowedRoles = ["student", "staff", "admin"];
@@ -43,7 +51,7 @@ const updateUserRole = async (req, res) => {
       });
     }
 
-    if (Number(user_id) === req.user.id) {
+    if (userId === req.user.id) {
       return res.status(400).json({
         success: false,
         message: "You cannot change your own role.",
@@ -52,7 +60,7 @@ const updateUserRole = async (req, res) => {
 
     const targetUser = await pool.query(
   "SELECT role FROM users WHERE id = $1",
-  [user_id]
+[userId]
 );
 
 if (targetUser.rows.length === 0) {
@@ -80,7 +88,7 @@ if (targetUser.rows[0].role === "admin" && role !== "admin") {
        SET role = $1
        WHERE id = $2
        RETURNING id, full_name, email, role, phone`,
-      [role, user_id]
+      [role, userId]
     );
 
     if (result.rows.length === 0) {
@@ -109,8 +117,16 @@ if (targetUser.rows[0].role === "admin" && role !== "admin") {
 const deleteUser = async (req, res) => {
   try {
     const { user_id } = req.params;
+    const userId = Number(user_id);
 
-    if (Number(user_id) === req.user.id) {
+if (!Number.isInteger(userId) || userId <= 0) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid user ID.",
+  });
+}
+
+    if (userId === req.user.id) {
       return res.status(400).json({
         success: false,
         message: "You cannot delete your own account.",
@@ -118,7 +134,7 @@ const deleteUser = async (req, res) => {
     }
     const targetUser = await pool.query(
   "SELECT role FROM users WHERE id = $1",
-  [user_id]
+  [userId]
 );
 
 if (targetUser.rows.length === 0) {
@@ -145,7 +161,7 @@ if (targetUser.rows[0].role === "admin") {
       `DELETE FROM users
        WHERE id = $1
        RETURNING id, full_name, email`,
-      [user_id]
+      [userId]
     );
 
     if (result.rows.length === 0) {

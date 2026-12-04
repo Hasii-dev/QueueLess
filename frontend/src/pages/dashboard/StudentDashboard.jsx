@@ -51,24 +51,24 @@ function StudentDashboard() {
   const [success, setSuccess] = useState("");
 
   const loadDashboard = useCallback(async () => {
-    try {
-      setRefreshing(true);
-      setError("");
+  try {
+    setRefreshing(true);
+    setError("");
 
-      const [departmentResponse, appointmentResponse] = await Promise.all([
-        api.get("/appointments/departments"),
-        api.get("/appointments/my"),
-      ]);
+    const [departmentResponse, appointmentResponse] = await Promise.all([
+      api.get("/appointments/departments"),
+      api.get("/appointments/my"),
+    ]);
 
-      setDepartments(departmentResponse.data.departments || []);
-      setAppointments(appointmentResponse.data.appointments || []);
-    } catch (err) {
-      setError(err.response?.data?.message || "Unable to load dashboard data.");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+    setDepartments(departmentResponse.data.departments || []);
+    setAppointments(appointmentResponse.data.appointments || []);
+  } catch (err) {
+    setError(err.response?.data?.message || "Unable to load dashboard data.");
+  } finally {
+    setLoading(false);
+    setRefreshing(false);
+  }
+}, []);
 
   const handleBooking = async (e) => {
     e.preventDefault();
@@ -112,12 +112,35 @@ function StudentDashboard() {
   // ---------------- LOAD DASHBOARD ----------------
 
   useEffect(() => {
-    if (user?.role === "student") {
-      loadDashboard();
-    } else {
-      setLoading(false);
-    }
-  }, [user?.role, loadDashboard]);
+  if (user?.role !== "student") return;
+
+  let isActive = true;
+
+  Promise.all([
+    api.get("/appointments/departments"),
+    api.get("/appointments/my"),
+  ])
+    .then(([departmentResponse, appointmentResponse]) => {
+      if (!isActive) return;
+
+      setDepartments(departmentResponse.data.departments || []);
+      setAppointments(appointmentResponse.data.appointments || []);
+    })
+    .catch((err) => {
+      if (!isActive) return;
+
+      setError(err.response?.data?.message || "Unable to load dashboard data.");
+    })
+    .finally(() => {
+      if (isActive) {
+        setLoading(false);
+      }
+    });
+
+  return () => {
+    isActive = false;
+  };
+}, [user?.role]);
 
   // ---------------- LIVE UPDATES ----------------
 

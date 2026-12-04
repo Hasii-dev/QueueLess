@@ -27,12 +27,35 @@ const bookAppointment = async (req, res) => {
   const { department_id, appointment_time, purpose } = req.body;
   const student_id = req.user.id;
 
-  if (!department_id || !appointment_time) {
-    return res.status(400).json({
-      success: false,
-      message: "Department and appointment time are required.",
-    });
-  }
+  if (!department_id || !appointment_time || !purpose) {
+  return res.status(400).json({
+    success: false,
+    message: "Department, appointment time and purpose are required.",
+  });
+}
+
+const departmentId = Number(department_id);
+
+if (!Number.isInteger(departmentId) || departmentId <= 0) {
+  return res.status(400).json({
+    success: false,
+    message: "Please select a valid department.",
+  });
+}
+
+if (typeof appointment_time !== "string") {
+  return res.status(400).json({
+    success: false,
+    message: "Please provide a valid appointment time.",
+  });
+}
+
+if (typeof purpose !== "string" || !purpose.trim() || purpose.trim().length > 500) {
+  return res.status(400).json({
+    success: false,
+    message: "Purpose must be between 1 and 500 characters.",
+  });
+}
 
   const date = new Date(appointment_time);
 
@@ -69,7 +92,7 @@ const bookAppointment = async (req, res) => {
        (student_id, department_id, appointment_time, purpose, status)
        VALUES ($1, $2, $3, $4, 'pending')
        RETURNING *`,
-      [student_id, department_id, date, purpose?.trim() || null]
+      [student_id, departmentId, date, purpose.trim()]
     );
 
     const appointment = appointmentResult.rows[0];
