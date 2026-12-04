@@ -25,6 +25,9 @@ const DESKTOP_QUERY = "(min-width: 961px)";
  *             added. The link of the section being viewed is highlighted.
  *             Pass a stable (module-level) array.
  * connection: node shown in the topbar (the live connection indicator).
+ * portalName / roleLabel / navLabel: optional wording. They default to the
+ *             Staff text, so the Staff dashboard renders exactly as before;
+ *             the Admin dashboard reuses this shell by passing its own.
  *
  * Logout behaves exactly like the shared DashboardHeader: it dispatches
  * logout() and navigates to /login.
@@ -33,7 +36,14 @@ const DESKTOP_QUERY = "(min-width: 961px)";
  * It closes on Escape, on overlay click, on link click and when the screen
  * grows back to desktop width.
  */
-function StaffShell({ navItems = [], connection = null, children }) {
+function StaffShell({
+  navItems = [],
+  connection = null,
+  portalName = "Staff Portal",
+  roleLabel = "Staff",
+  navLabel = "Staff sections",
+  children,
+}) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
@@ -151,7 +161,7 @@ function StaffShell({ navItems = [], connection = null, children }) {
           </button>
         </div>
 
-        <nav className="sd-nav" aria-label="Staff sections">
+        <nav className="sd-nav" aria-label={navLabel}>
           <ul className="sd-nav__list">
             {navItems.map((item) => {
               const isActive = activeId === item.id;
@@ -183,7 +193,7 @@ function StaffShell({ navItems = [], connection = null, children }) {
             <span className="sd-sidebar__user-name ql-truncate">
               {user?.full_name}
             </span>
-            <span className="sd-sidebar__user-role">Staff</span>
+            <span className="sd-sidebar__user-role">{roleLabel}</span>
           </div>
         </div>
       </aside>
@@ -202,7 +212,7 @@ function StaffShell({ navItems = [], connection = null, children }) {
             >
               <Menu size={22} />
             </button>
-            <p className="sd-topbar__title">Staff Portal</p>
+            <p className="sd-topbar__title">{portalName}</p>
           </div>
 
           <div className="sd-topbar__right">
