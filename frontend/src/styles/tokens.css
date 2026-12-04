@@ -1,0 +1,114 @@
+/*
+ * QueueLess design tokens
+ * ---------------------------------------------------------------------------
+ * All tokens use the "--ql-" prefix so they can never collide with the
+ * existing variables in index.css (--navy, --teal, --muted, --border, ...).
+ * Values are taken from the colours, radii, shadows and font sizes that the
+ * current interface already uses, so adopting them later does not change the
+ * look of QueueLess.
+ *
+ * This file only declares custom properties. It does not style any element.
+ */
+
+:root {
+  /* ----- Brand colours (match existing --navy / --teal) ----- */
+  --ql-navy-900: #102b46;
+  --ql-navy-700: #183d5d;
+  --ql-teal-500: #0da99a;
+  --ql-teal-600: #078c80;
+  --ql-teal-100: #c9f2ed; /* existing ::selection colour */
+  --ql-teal-50: #ecfaf8;
+
+  /* ----- Neutrals ----- */
+  --ql-text: #172b43;
+  --ql-text-muted: #718096;
+  --ql-text-subtle: #475569;
+  --ql-surface: #ffffff;
+  --ql-surface-muted: #f6f9fc; /* existing --light-bg */
+  --ql-border: #e7edf3; /* existing --border */
+  --ql-border-strong: #d8e2eb;
+  --ql-overlay: rgba(16, 43, 70, 0.45);
+
+  /* ----- Semantic status colours (match existing .status-* classes) ----- */
+  --ql-info-bg: #eff6ff;
+  --ql-info-fg: #2563eb;
+  --ql-info-strong: #1d4ed8;
+
+  --ql-success-bg: #ecfdf5;
+  --ql-success-fg: #047857;
+
+  --ql-danger-bg: #fef2f2;
+  --ql-danger-fg: #b91c1c;
+  --ql-danger-strong: #b42318; /* existing logout button text */
+  --ql-danger-soft: #fff1ef; /* existing logout button background */
+
+  --ql-violet-bg: #ede9fe;
+  --ql-violet-fg: #6d28d9;
+
+  --ql-warning-bg: #fffbeb;
+  --ql-warning-fg: #b45309;
+
+  --ql-neutral-bg: #f1f5f9;
+  --ql-neutral-fg: #475569;
+
+  /* ----- Typography ----- */
+  --ql-font-body: "DM Sans", sans-serif;
+  --ql-font-heading: "Manrope", "DM Sans", sans-serif;
+
+  --ql-text-2xs: 0.625rem; /* 10px */
+  --ql-text-xs: 0.75rem; /* 12px */
+  --ql-text-sm: 0.8125rem; /* 13px */
+  --ql-text-base: 0.875rem; /* 14px */
+  --ql-text-md: 0.9375rem; /* 15px */
+  --ql-text-lg: 1.125rem; /* 18px */
+  --ql-text-xl: 1.375rem; /* 22px */
+  --ql-text-2xl: 1.6875rem; /* 27px */
+
+  --ql-weight-regular: 400;
+  --ql-weight-medium: 500;
+  --ql-weight-semibold: 600;
+  --ql-weight-bold: 700;
+  --ql-weight-extrabold: 800;
+
+  --ql-leading-tight: 1.25;
+  --ql-leading-normal: 1.5;
+  --ql-leading-relaxed: 1.65;
+
+  /* ----- Spacing (4px base) ----- */
+  --ql-space-1: 0.25rem; /* 4 */
+  --ql-space-2: 0.5rem; /* 8 */
+  --ql-space-3: 0.75rem; /* 12 */
+  --ql-space-4: 1rem; /* 16 */
+  --ql-space-5: 1.25rem; /* 20 */
+  --ql-space-6: 1.5rem; /* 24 */
+  --ql-space-8: 2rem; /* 32 */
+  --ql-space-10: 2.5rem; /* 40 */
+  --ql-space-12: 3rem; /* 48 */
+
+  /* ----- Border radius (match values already used in App.css) ----- */
+  --ql-radius-sm: 8px;
+  --ql-radius-md: 9px;
+  --ql-radius-lg: 13px;
+  --ql-radius-xl: 20px;
+  --ql-radius-full: 999px;
+
+  /* ----- Shadows (match values already used in App.css) ----- */
+  --ql-shadow-sm: 0 8px 25px rgba(23, 55, 76, 0.04);
+  --ql-shadow-md: 0 18px 35px rgba(23, 55, 76, 0.1);
+  --ql-shadow-lg: 0 24px 55px rgba(16, 43, 70, 0.18);
+  --ql-shadow-brand: 0 7px 18px rgba(13, 169, 154, 0.15);
+
+  /* ----- Transitions ----- */
+  --ql-ease: ease;
+  --ql-transition-fast: 0.15s var(--ql-ease);
+  --ql-transition-base: 0.25s var(--ql-ease); /* existing buttons use 0.25s ease */
+
+  /* ----- Focus ----- */
+  --ql-focus-color: var(--ql-teal-500); /* same as the global :focus-visible */
+
+  /* ----- Stacking order ----- */
+  --ql-z-sticky: 200;
+  --ql-z-overlay: 900;
+  --ql-z-modal: 1000;
+  --ql-z-toast: 9999; /* react-toastify default */
+}

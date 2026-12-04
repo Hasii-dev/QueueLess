@@ -1,0 +1,45 @@
+/*
+ * QueueLess - Staff dashboard styles
+ * ---------------------------------------------------------------------------
+ * Every class here is prefixed "st-" and is used only by the Staff dashboard.
+ * Colours, spacing, radii and shadows come from the --ql-* tokens in
+ * styles/tokens.css. The shell itself uses the existing "sd-*" classes from
+ * student.css, which are not edited.
+ *
+ * App.css (shared with the Admin dashboard) is NOT edited. Where a shared rule
+ * must be adjusted for the Staff page only, the selector is scoped under
+ * ".sd-main", which only the shells render, so the Admin page is unaffected.
+ *
+ * Stage 1 contains only the page scaffold. Later stages add the request,
+ * queue-entry and now-serving styles.
+ */
+
+/* ===== Stats ============================================================ */
+
+.st-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ql-space-4);
+}
+
+/* ===== Panels (existing tables, restyled in Stages 2 and 3) ============= */
+
+/* The shell's main column already spaces its children with a gap, so the
+   shared panel's own bottom margin is removed here (Staff page only). */
+.sd-main .st-panel {
+  margin-bottom: 0;
+}
+
+/* ===== Responsive ======================================================= */
+
+@media (max-width: 960px) {
+  .st-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .st-stats {
+    grid-template-columns: 1fr;
+  }
+}

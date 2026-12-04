@@ -1,0 +1,567 @@
+/*
+ * QueueLess UI components
+ * ---------------------------------------------------------------------------
+ * Every selector is namespaced with "ql-", so nothing here can affect an
+ * existing screen unless a new component is rendered. Values come from
+ * styles/tokens.css. Reduced-motion handling is already provided globally by
+ * index.css.
+ *
+ * Focus: the global :focus-visible rule in index.css (3px teal outline) still
+ * applies to buttons and links. Form controls get a tighter 2px outline.
+ */
+
+/* =========================================================================
+   Button
+   ========================================================================= */
+.ql-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ql-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--ql-radius-md);
+  font-family: var(--ql-font-body);
+  font-weight: var(--ql-weight-bold);
+  line-height: var(--ql-leading-tight);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--ql-transition-base),
+    border-color var(--ql-transition-base),
+    box-shadow var(--ql-transition-base),
+    transform var(--ql-transition-base);
+}
+
+.ql-button--sm {
+  padding: var(--ql-space-2) var(--ql-space-3);
+  font-size: var(--ql-text-xs);
+}
+.ql-button--md {
+  padding: 12px var(--ql-space-5);
+  font-size: var(--ql-text-base);
+}
+.ql-button--lg {
+  padding: 14px var(--ql-space-6);
+  font-size: var(--ql-text-md);
+}
+.ql-button--full {
+  display: flex;
+  width: 100%;
+}
+
+.ql-button--primary {
+  color: #fff;
+  background: var(--ql-teal-500);
+  box-shadow: var(--ql-shadow-brand);
+}
+.ql-button--primary:hover:not(:disabled) {
+  background: var(--ql-teal-600);
+  transform: translateY(-1px);
+}
+
+.ql-button--secondary {
+  color: #fff;
+  background: var(--ql-navy-900);
+}
+.ql-button--secondary:hover:not(:disabled) {
+  background: var(--ql-navy-700);
+  transform: translateY(-1px);
+}
+
+.ql-button--outline {
+  color: var(--ql-navy-900);
+  background: var(--ql-surface);
+  border-color: var(--ql-border-strong);
+}
+.ql-button--outline:hover:not(:disabled) {
+  background: var(--ql-surface-muted);
+  border-color: var(--ql-teal-500);
+}
+
+.ql-button--danger {
+  color: #fff;
+  background: var(--ql-danger-fg);
+}
+.ql-button--danger:hover:not(:disabled) {
+  background: var(--ql-danger-strong);
+  transform: translateY(-1px);
+}
+
+.ql-button--ghost {
+  color: var(--ql-navy-900);
+  background: transparent;
+}
+.ql-button--ghost:hover:not(:disabled) {
+  background: var(--ql-neutral-bg);
+}
+
+.ql-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.ql-button.is-loading {
+  cursor: progress;
+}
+
+.ql-button__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.ql-button__spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--ql-radius-full);
+  animation: ql-spin 0.7s linear infinite;
+}
+
+@keyframes ql-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================================================
+   StatusBadge
+   ========================================================================= */
+.ql-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--ql-radius-full);
+  font-size: var(--ql-text-xs);
+  font-weight: var(--ql-weight-bold);
+  line-height: var(--ql-leading-tight);
+  white-space: nowrap;
+}
+.ql-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ql-radius-full);
+  background: currentColor;
+}
+.ql-badge--info {
+  color: var(--ql-info-fg);
+  background: var(--ql-info-bg);
+}
+.ql-badge--success {
+  color: var(--ql-success-fg);
+  background: var(--ql-success-bg);
+}
+.ql-badge--danger {
+  color: var(--ql-danger-fg);
+  background: var(--ql-danger-bg);
+}
+.ql-badge--violet {
+  color: var(--ql-violet-fg);
+  background: var(--ql-violet-bg);
+}
+.ql-badge--warning {
+  color: var(--ql-warning-fg);
+  background: var(--ql-warning-bg);
+}
+.ql-badge--neutral {
+  color: var(--ql-neutral-fg);
+  background: var(--ql-neutral-bg);
+}
+
+/* =========================================================================
+   Card
+   ========================================================================= */
+.ql-card {
+  background: var(--ql-surface);
+  border: 1px solid var(--ql-border);
+  border-radius: var(--ql-radius-xl);
+  box-shadow: var(--ql-shadow-sm);
+  color: var(--ql-text);
+}
+.ql-card--pad-none {
+  padding: 0;
+}
+.ql-card--pad-sm {
+  padding: var(--ql-space-4);
+}
+.ql-card--pad-md {
+  padding: var(--ql-space-6);
+}
+.ql-card--pad-lg {
+  padding: var(--ql-space-8);
+}
+
+.ql-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ql-space-4);
+  margin-bottom: var(--ql-space-4);
+}
+.ql-card__title {
+  font-family: var(--ql-font-heading);
+  font-size: var(--ql-text-lg);
+  font-weight: var(--ql-weight-extrabold);
+  line-height: var(--ql-leading-tight);
+  color: var(--ql-navy-900);
+}
+.ql-card__subtitle {
+  margin-top: var(--ql-space-1);
+  font-size: var(--ql-text-sm);
+  color: var(--ql-text-muted);
+}
+.ql-card__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--ql-space-2);
+}
+.ql-card__footer {
+  margin-top: var(--ql-space-4);
+  padding-top: var(--ql-space-4);
+  border-top: 1px solid var(--ql-border);
+}
+
+/* =========================================================================
+   StatCard
+   ========================================================================= */
+.ql-stat {
+  --ql-stat-bg: var(--ql-teal-50);
+  --ql-stat-fg: var(--ql-teal-600);
+
+  display: flex;
+  align-items: center;
+  gap: var(--ql-space-4);
+  padding: var(--ql-space-5);
+  background: var(--ql-surface);
+  border: 1px solid var(--ql-border);
+  border-radius: var(--ql-radius-lg);
+  box-shadow: var(--ql-shadow-sm);
+}
+.ql-stat--info {
+  --ql-stat-bg: var(--ql-info-bg);
+  --ql-stat-fg: var(--ql-info-fg);
+}
+.ql-stat--success {
+  --ql-stat-bg: var(--ql-success-bg);
+  --ql-stat-fg: var(--ql-success-fg);
+}
+.ql-stat--danger {
+  --ql-stat-bg: var(--ql-danger-bg);
+  --ql-stat-fg: var(--ql-danger-fg);
+}
+.ql-stat--violet {
+  --ql-stat-bg: var(--ql-violet-bg);
+  --ql-stat-fg: var(--ql-violet-fg);
+}
+.ql-stat--warning {
+  --ql-stat-bg: var(--ql-warning-bg);
+  --ql-stat-fg: var(--ql-warning-fg);
+}
+.ql-stat--neutral {
+  --ql-stat-bg: var(--ql-neutral-bg);
+  --ql-stat-fg: var(--ql-neutral-fg);
+}
+
+.ql-stat__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ql-radius-lg);
+  color: var(--ql-stat-fg);
+  background: var(--ql-stat-bg);
+}
+.ql-stat__content {
+  min-width: 0;
+}
+.ql-stat__label {
+  font-size: var(--ql-text-sm);
+  font-weight: var(--ql-weight-semibold);
+  color: var(--ql-text-muted);
+}
+.ql-stat__value {
+  margin-top: var(--ql-space-1);
+  font-family: var(--ql-font-heading);
+  font-size: var(--ql-text-2xl);
+  font-weight: var(--ql-weight-extrabold);
+  line-height: var(--ql-leading-tight);
+  color: var(--ql-navy-900);
+}
+.ql-stat__hint {
+  margin-top: var(--ql-space-1);
+  font-size: var(--ql-text-xs);
+  color: var(--ql-text-muted);
+}
+
+/* =========================================================================
+   EmptyState
+   ========================================================================= */
+.ql-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ql-space-2);
+  padding: var(--ql-space-10) var(--ql-space-6);
+  text-align: center;
+  color: var(--ql-text-muted);
+}
+.ql-empty__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--ql-space-2);
+  border-radius: var(--ql-radius-full);
+  color: var(--ql-teal-600);
+  background: var(--ql-teal-50);
+}
+.ql-empty__title {
+  font-family: var(--ql-font-heading);
+  font-size: var(--ql-text-lg);
+  font-weight: var(--ql-weight-extrabold);
+  color: var(--ql-navy-900);
+}
+.ql-empty__description {
+  max-width: 42ch;
+  font-size: var(--ql-text-base);
+  line-height: var(--ql-leading-relaxed);
+}
+.ql-empty__action {
+  margin-top: var(--ql-space-3);
+}
+
+/* =========================================================================
+   Skeleton
+   ========================================================================= */
+.ql-skeleton {
+  display: block;
+  background: linear-gradient(
+    90deg,
+    var(--ql-neutral-bg) 25%,
+    var(--ql-border) 37%,
+    var(--ql-neutral-bg) 63%
+  );
+  background-size: 400% 100%;
+  animation: ql-shimmer 1.4s ease infinite;
+}
+.ql-skeleton--text {
+  width: 100%;
+  height: 1em;
+  border-radius: var(--ql-radius-sm);
+}
+.ql-skeleton--rect {
+  width: 100%;
+  height: 80px;
+  border-radius: var(--ql-radius-lg);
+}
+.ql-skeleton--circle {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ql-radius-full);
+}
+.ql-skeleton-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ql-space-2);
+  width: 100%;
+}
+
+@keyframes ql-shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+/* =========================================================================
+   FormField / PasswordInput
+   ========================================================================= */
+.ql-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ql-field__label {
+  font-size: var(--ql-text-sm);
+  font-weight: var(--ql-weight-semibold);
+  color: var(--ql-navy-900);
+}
+.ql-field__required {
+  color: var(--ql-danger-fg);
+}
+.ql-field__hint {
+  font-size: var(--ql-text-xs);
+  color: var(--ql-text-muted);
+}
+.ql-field__error {
+  font-size: var(--ql-text-xs);
+  font-weight: var(--ql-weight-semibold);
+  color: var(--ql-danger-fg);
+}
+
+.ql-input {
+  width: 100%;
+  padding: 12px var(--ql-space-4);
+  font-family: var(--ql-font-body);
+  font-size: var(--ql-text-base);
+  color: var(--ql-text);
+  background: var(--ql-surface);
+  border: 1px solid var(--ql-border-strong);
+  border-radius: var(--ql-radius-md);
+  transition:
+    border-color var(--ql-transition-base),
+    box-shadow var(--ql-transition-base);
+}
+textarea.ql-input {
+  min-height: 96px;
+  resize: vertical;
+}
+.ql-input::placeholder {
+  color: var(--ql-text-muted);
+}
+.ql-input:hover:not(:disabled) {
+  border-color: var(--ql-text-muted);
+}
+.ql-input:focus-visible {
+  outline: 2px solid var(--ql-focus-color);
+  outline-offset: 0;
+  border-color: var(--ql-focus-color);
+}
+.ql-input:disabled {
+  color: var(--ql-text-muted);
+  background: var(--ql-surface-muted);
+  cursor: not-allowed;
+}
+.ql-input.is-invalid {
+  border-color: var(--ql-danger-fg);
+}
+.ql-input.is-invalid:focus-visible {
+  outline-color: var(--ql-danger-fg);
+}
+
+.ql-password {
+  position: relative;
+}
+.ql-password__input {
+  padding-right: 48px;
+}
+.ql-password__toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--ql-text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--ql-radius-sm);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition:
+    color var(--ql-transition-fast),
+    background-color var(--ql-transition-fast);
+}
+.ql-password__toggle:hover:not(:disabled) {
+  color: var(--ql-navy-900);
+  background: var(--ql-neutral-bg);
+}
+.ql-password__toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =========================================================================
+   ConfirmDialog (native <dialog>)
+   ========================================================================= */
+.ql-dialog {
+  /* index.css resets "* { margin: 0 }", which would pin a modal <dialog> to
+     the top-left; auto margins restore the browser's centring. */
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: auto;
+  color: var(--ql-text);
+  background: var(--ql-surface);
+  border: none;
+  border-radius: var(--ql-radius-xl);
+  box-shadow: var(--ql-shadow-lg);
+}
+.ql-dialog::backdrop {
+  background: var(--ql-overlay);
+}
+.ql-dialog__panel {
+  padding: var(--ql-space-6);
+}
+.ql-dialog__title {
+  font-family: var(--ql-font-heading);
+  font-size: var(--ql-text-lg);
+  font-weight: var(--ql-weight-extrabold);
+  line-height: var(--ql-leading-tight);
+  color: var(--ql-navy-900);
+}
+.ql-dialog__description {
+  margin-top: var(--ql-space-2);
+  font-size: var(--ql-text-base);
+  line-height: var(--ql-leading-relaxed);
+  color: var(--ql-text-subtle);
+}
+.ql-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ql-space-3);
+  margin-top: var(--ql-space-6);
+}
+
+/* =========================================================================
+   Pagination
+   ========================================================================= */
+.ql-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ql-space-3);
+  padding: var(--ql-space-4) var(--ql-space-1) var(--ql-space-1);
+  font-size: var(--ql-text-sm);
+  color: var(--ql-text-subtle);
+}
+.ql-pagination__summary {
+  margin-right: auto;
+}
+.ql-pagination__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ql-space-1);
+  padding: var(--ql-space-2) 14px;
+  font: inherit;
+  color: var(--ql-text);
+  background: var(--ql-surface);
+  border: 1px solid var(--ql-border-strong);
+  border-radius: var(--ql-radius-sm);
+  cursor: pointer;
+  transition: background-color var(--ql-transition-fast);
+}
+.ql-pagination__button:hover:not(:disabled) {
+  background: var(--ql-neutral-bg);
+}
+.ql-pagination__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ql-pagination__status {
+  min-width: 96px;
+  text-align: center;
+}
