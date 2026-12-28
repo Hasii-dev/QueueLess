@@ -38,8 +38,10 @@ called — no more standing outside the office guessing.
 - Role-based authorization re-checked against the database on
   every request; staff can only act on their department
 - Parameterized SQL everywhere, strict CORS allow-list,
-  security headers, JWT pinned to HS256, authenticated Socket.IO
-  with private per-user rooms
+  security headers (CSP/HSTS), JWT pinned to HS256 in an
+  HttpOnly cookie (never localStorage) with CSRF double-submit
+  protection, authenticated Socket.IO with private per-user
+  rooms and origin checks
 
 ## Tech Stack
 

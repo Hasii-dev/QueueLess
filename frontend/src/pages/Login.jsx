@@ -6,7 +6,7 @@ import {
   verifyOTP,
   resendOTP,
   resetAuth,
-  logout,
+  clearAuth,
 } from "../features/authSlice";
 import { ShieldCheck } from "lucide-react";
 import { AuthAlert, AuthLayout, OtpVerification } from "../components/auth";
@@ -84,12 +84,12 @@ export default function Login() {
     return resendOTP.fulfilled.match(result);
   };
 
-  // Leaves the OTP step without reloading the page: the existing `logout`
+  // Leaves the OTP step without reloading the page: the existing `clearAuth`
   // reducer clears otpRequired / otpEmail / otpPurpose and any error message.
   const handleBackToLogin = () => {
     setOtp("");
     setFormData((current) => ({ ...current, password: "" }));
-    dispatch(logout());
+    dispatch(clearAuth());
   };
 
   if (otpRequired) {

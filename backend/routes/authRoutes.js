@@ -10,7 +10,10 @@ const {
   resendOTP,
   forgotPassword,
   resetPassword,
+  logout,
+  getCsrfToken,
 } = require("../controllers/authController");
+const { protect } = require("../middleware/authMiddleware");
 
 // Registration: maximum 5 attempts per 15 minutes
 const registerLimiter = rateLimit({
@@ -90,5 +93,9 @@ router.post("/verify-otp", verifyOTPLimiter, verifyOTP);
 router.post("/resend-otp", resendOTPLimiter, resendOTP);
 router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
 router.post("/reset-password", resetPasswordLimiter, resetPassword);
+
+// Session cookie endpoints (CSRF check runs globally in server.js)
+router.post("/logout", protect, logout);
+router.get("/csrf-token", protect, getCsrfToken);
 
 module.exports = router;

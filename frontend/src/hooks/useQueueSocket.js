@@ -6,9 +6,9 @@ import { SOCKET_URL } from "../config/env";
 /**
  * Connects to the QueueLess Socket.IO server and listens for live queue updates.
  *
- * - Authenticates with the JWT stored in localStorage ("token"), exactly like
- *   the dashboards did before this logic was extracted.
- * - Does nothing when `enabled` is false or when there is no saved token.
+ * - Authenticates with the HttpOnly session cookie
+ *   (withCredentials); no token is readable by JavaScript.
+ * - Does nothing when `enabled` is false.
  * - Always disconnects and removes its listeners on unmount / when disabled.
  * - The latest `onQueueUpdate` / `onConnect` / `onReconnect` callbacks are
  *   always used, but changing them does NOT reconnect the socket (only
@@ -16,7 +16,7 @@ import { SOCKET_URL } from "../config/env";
  *
  * Additive API (existing callers can ignore it):
  * - Returns `{ status }`, the real connection state of the socket:
- *   "idle" (disabled or no saved token), "connecting", "connected",
+ *   "idle" (disabled), "connecting", "connected",
  *   "reconnecting" (connection lost, the client is retrying) or
  *   "disconnected" (closed and not retrying).
  * - `onReconnect` runs after the socket connects again following an earlier
@@ -43,7 +43,7 @@ function useQueueSocket({
   const onReconnectRef = useRef(onReconnect);
 
   const [status, setStatus] = useState(() =>
-    enabled && localStorage.getItem("token") ? "connecting" : "idle",
+    enabled ? "connecting" : "idle",
   );
 
   // Keep the refs pointing at the latest callbacks (runs before the socket effect).
@@ -59,11 +59,8 @@ function useQueueSocket({
   useEffect(() => {
     if (!enabled) return;
 
-    const token = localStorage.getItem("token");
-    if (!token) return;
-
     const socket = io(SOCKET_URL, {
-      auth: { token },
+      withCredentials: true,
     });
 
     let hasConnected = false;

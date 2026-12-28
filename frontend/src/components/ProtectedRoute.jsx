@@ -4,17 +4,17 @@ import { useSelector } from "react-redux";
 import { AuthLoading } from "./auth";
 
 function ProtectedRoute({ allowedRoles }) {
-  const { user, token, isLoading } = useSelector(
+  const { user, sessionLoading } = useSelector(
     (state) => state.auth
   );
 
-  // Wait while the saved login session is being verified
-  if (token && !user && isLoading) {
+  // Wait while the cookie session is being verified
+  if (!user && sessionLoading) {
     return <AuthLoading message="Checking your session..." />;
   }
 
   // No valid login session
-  if (!token || !user) {
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 

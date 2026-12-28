@@ -64,8 +64,6 @@ export const fetchProfile = createAsyncThunk(
     try {
       return await authService.getProfile();
     } catch (error) {
-      authService.logout();
-
       return thunkAPI.rejectWithValue(
         error.response?.data?.message || "Session expired"
       );
@@ -73,15 +71,21 @@ export const fetchProfile = createAsyncThunk(
   }
 );
 
-const token = localStorage.getItem("token");
+// Logout: server clears the HttpOnly session cookie.
+export const logoutUser = createAsyncThunk("auth/logout", async () => {
+  await authService.logout();
+  return true;
+});
+
 
 const authSlice = createSlice({
   name: "auth",
 
   initialState: {
     user: null,
-    token: token || null,
-    isLoading: Boolean(token),
+    // True until the cookie session check (fetchProfile) finishes.
+    sessionLoading: true,
+    isLoading: false,
     isError: false,
     isSuccess: false,
     message: "",
@@ -92,9 +96,10 @@ const authSlice = createSlice({
   },
 
   reducers: {
-    logout: (state) => {
+    // Local-only reset (e.g. leaving the OTP step). Real logout
+    // is the logoutUser thunk, which clears the server cookie.
+    clearAuth: (state) => {
       state.user = null;
-      state.token = null;
       state.isLoading = false;
       state.isError = false;
       state.isSuccess = false;
@@ -102,8 +107,6 @@ const authSlice = createSlice({
       state.otpRequired = false;
       state.otpEmail = "";
       state.otpPurpose = "";
-
-      authService.logout();
     },
 
     resetAuth: (state) => {
@@ -163,7 +166,7 @@ const authSlice = createSlice({
       .addCase(verifyOTP.fulfilled, (state, action) => {
         state.isLoading = false;
         state.isSuccess = true;
-        state.token = action.payload.token;
+        state.sessionLoading = false;
         state.user = action.payload.user;
 
         state.otpRequired = false;
@@ -194,20 +197,29 @@ const authSlice = createSlice({
 
       // Profile
       .addCase(fetchProfile.pending, (state) => {
-        state.isLoading = true;
+        state.sessionLoading = true;
       })
       .addCase(fetchProfile.fulfilled, (state, action) => {
-        state.isLoading = false;
+        state.sessionLoading = false;
         state.user = action.payload.user || action.payload;
       })
-      .addCase(fetchProfile.rejected, (state, action) => {
-        state.isLoading = false;
-        state.token = null;
+      .addCase(fetchProfile.rejected, (state) => {
+        state.sessionLoading = false;
         state.user = null;
-        state.message = action.payload;
+      })
+      // Logout
+      .addCase(logoutUser.fulfilled, (state) => {
+        state.user = null;
+        state.isLoading = false;
+        state.isError = false;
+        state.isSuccess = false;
+        state.message = "";
+        state.otpRequired = false;
+        state.otpEmail = "";
+        state.otpPurpose = "";
       });
   },
 });
 
-export const { logout, resetAuth } = authSlice.actions;
+export const { clearAuth, resetAuth } = authSlice.actions;
 export default authSlice.reducer;

@@ -6,7 +6,7 @@ import {
   verifyOTP,
   resendOTP,
   resetAuth,
-  logout,
+  clearAuth,
 } from "../features/authSlice";
 import { ShieldCheck } from "lucide-react";
 import { AuthAlert, AuthLayout, OtpVerification } from "../components/auth";
@@ -86,10 +86,10 @@ function Register() {
     return resendOTP.fulfilled.match(result);
   };
 
-  // Clear the pending OTP state with the existing `logout` reducer first.
+  // Clear the pending OTP state with the existing `clearAuth` reducer first.
   // Otherwise the login page would open on the OTP step for this email.
   const handleBackToLogin = () => {
-    dispatch(logout());
+    dispatch(clearAuth());
     navigate("/login");
   };
 

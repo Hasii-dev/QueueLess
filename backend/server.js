@@ -8,6 +8,12 @@ require("dotenv").config();
 if (!process.env.JWT_SECRET) {
   throw new Error("JWT_SECRET is missing from environment variables.");
 }
+if (process.env.JWT_SECRET.length < 32) {
+  console.warn(
+    "WARNING: JWT_SECRET is shorter than 32 characters. " +
+      "Use a long random secret in production."
+  );
+}
 
 // Database connection
 const pool = require("./config/db");
@@ -27,6 +33,13 @@ const {
   protect,
   authorize,
 } = require("./middleware/authMiddleware");
+const { csrfProtection } = require("./middleware/csrfMiddleware");
+const {
+  parseCookies,
+  AUTH_COOKIE,
+  ensureCsrfToken,
+} = require("./utils/authCookies");
+const rateLimit = require("express-rate-limit");
 
 const app = express();
 
@@ -62,16 +75,41 @@ app.use((req, res, next) => {
     "default-src 'none'; frame-ancestors 'none'"
   );
   res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()"
+  );
   next();
 });
 
+// Strict origin allowlist; credentials enabled so the browser
+// sends the HttpOnly session cookie cross-site (Vercel -> API).
 app.use(
   cors({
     origin: frontendOrigins,
+    credentials: true,
   })
 );
 
 app.use(express.json({ limit: "100kb" }));
+
+// General API rate limit (auth endpoints have stricter limits).
+app.use(
+  "/api",
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: "Too many requests. Please try again later.",
+    },
+  })
+);
+
+// CSRF double-submit check on state-changing cookie requests.
+app.use("/api", csrfProtection);
 
 // Create HTTP server
 const server = http.createServer(app);
@@ -79,15 +117,26 @@ const server = http.createServer(app);
 // Create Socket.IO server
 const io = new Server(server, {
   cors: {
-  origin: frontendOrigins,
-  methods: ["GET", "POST"],
-},
+    origin: frontendOrigins,
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
 });
 
-// Authenticate Socket.IO connections using JWT
+// Authenticate Socket.IO connections using the HttpOnly session
+// cookie (sent because the client uses withCredentials). The
+// Origin must be an allowed frontend origin, which blocks
+// cross-site WebSocket hijacking.
 io.use(async (socket, next) => {
   try {
-    const token = socket.handshake.auth?.token;
+    const origin = socket.handshake.headers.origin;
+    if (origin && !frontendOrigins.includes(origin)) {
+      return next(new Error("Origin not allowed."));
+    }
+
+    const token = parseCookies(socket.handshake.headers.cookie)[
+      AUTH_COOKIE
+    ];
 
     if (!token) {
       return next(new Error("Authentication required."));
@@ -143,11 +192,21 @@ setIO(io);
 
 // Home route
 app.get("/", (req, res) => {
-  res.send("QueueLess API is running successfully!");
+  res.json({
+    success: true,
+    message: "QueueLess API is running",
+    version: "1.0.0",
+  });
 });
 
-// Database test route
+// Database test route (disabled in production)
 app.get("/api/db-test", async (req, res) => {
+  if (process.env.NODE_ENV === "production") {
+    return res.status(404).json({
+      success: false,
+      message: "Not found.",
+    });
+  }
   try {
     const result = await pool.query("SELECT NOW()");
 
@@ -201,6 +260,8 @@ app.get("/api/profile", protect, async (req, res) => {
     res.json({
       success: true,
       user: result.rows[0],
+      // Lets a reloaded SPA restore its in-memory CSRF token.
+      csrfToken: ensureCsrfToken(req, res),
     });
   } catch (error) {
     console.error("Profile error:", error.message);

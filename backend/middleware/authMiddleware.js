@@ -1,18 +1,21 @@
 
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
+const { getAuthToken } = require("../utils/authCookies");
 
+// Session JWT lives only in the HttpOnly auth_token cookie
+// (never localStorage / Authorization header), so XSS cannot
+// steal it. State-changing requests additionally need the
+// CSRF double-submit check (see csrfMiddleware).
 const protect = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
+  const token = getAuthToken(req);
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+  if (!token) {
     return res.status(401).json({
       success: false,
       message: "Authentication required.",
     });
   }
-
-  const token = authHeader.split(" ")[1];
 
   if (!process.env.JWT_SECRET) {
     console.error("JWT_SECRET is missing from environment variables.");

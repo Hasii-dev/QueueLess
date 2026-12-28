@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { Activity, LogOut, Menu, UserRound, X } from "lucide-react";
 
-import { logout } from "../../features/authSlice";
+import { logoutUser } from "../../features/authSlice";
 import { Button } from "../ui";
 import { cx } from "../../utils/classNames";
 // The shell reuses the Phase 4 `sd-*` layout classes unchanged (student.css is
@@ -30,7 +30,7 @@ const DESKTOP_QUERY = "(min-width: 961px)";
  *             the Admin dashboard reuses this shell by passing its own.
  *
  * Logout behaves exactly like the shared DashboardHeader: it dispatches
- * logout() and navigates to /login.
+ * logoutUser() and navigates to /login.
  *
  * On screens up to 960px the sidebar becomes a drawer opened from the topbar.
  * It closes on Escape, on overlay click, on link click and when the screen
@@ -53,7 +53,7 @@ function StaffShell({
   const toggleRef = useRef(null);
 
   const handleLogout = () => {
-    dispatch(logout());
+    dispatch(logoutUser());
     navigate("/login", { replace: true });
   };
 

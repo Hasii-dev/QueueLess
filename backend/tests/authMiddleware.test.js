@@ -26,7 +26,7 @@ function createResponse() {
 function createRequest(token) {
   return {
     headers: token
-      ? { authorization: `Bearer ${token}` }
+      ? { cookie: `auth_token=${token}` }
       : {},
   };
 }

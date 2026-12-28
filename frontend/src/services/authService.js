@@ -1,5 +1,4 @@
-
-import api from "./api";
+import api, { setCsrfToken, clearCsrfToken } from "./api";
 
 const login = async (userData) => {
   const response = await api.post("/auth/login", userData);
@@ -14,9 +13,10 @@ const register = async (userData) => {
 const verifyOTP = async (otpData) => {
   const response = await api.post("/auth/verify-otp", otpData);
 
-  // Save JWT only after successful OTP verification
-  if (response.data.token) {
-    localStorage.setItem("token", response.data.token);
+  // Session is in the HttpOnly cookie; only the CSRF token is
+  // kept, in memory, for state-changing requests.
+  if (response.data.csrfToken) {
+    setCsrfToken(response.data.csrfToken);
   }
 
   return response.data;
@@ -39,11 +39,22 @@ const resetPassword = async (resetData) => {
 
 const getProfile = async () => {
   const response = await api.get("/profile");
+  if (response.data.csrfToken) {
+    setCsrfToken(response.data.csrfToken);
+  }
   return response.data;
 };
 
-const logout = () => {
-  localStorage.removeItem("token");
+// Server clears the session cookie; local state is dropped even
+// if the request fails (e.g. session already expired).
+const logout = async () => {
+  try {
+    await api.post("/auth/logout");
+  } catch {
+    // Already logged out / session expired — nothing to clear.
+  } finally {
+    clearCsrfToken();
+  }
 };
 
 const authService = {

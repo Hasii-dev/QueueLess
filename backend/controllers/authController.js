@@ -4,6 +4,11 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const pool = require("../config/db");
 const { sendOTPEmail } = require("../services/emailService");
+const {
+  setAuthCookies,
+  clearAuthCookies,
+  ensureCsrfToken,
+} = require("../utils/authCookies");
 
 const generateAndSendOTP = async (userId, email, purpose) => {
   // Prevent repeated OTP requests within 60 seconds
@@ -62,7 +67,10 @@ const generateAndSendOTP = async (userId, email, purpose) => {
   return { limited: false };
 };
 
-// Generate JWT only after successful OTP verification
+// Generate JWT only after successful OTP verification.
+// The JWT goes in an HttpOnly cookie only — it is never sent in
+// the response body, so frontend JavaScript cannot read or store
+// it. The CSRF token is returned for in-memory use by the SPA.
 const createAuthResponse = (res, user) => {
   const token = jwt.sign(
     { id: user.id, role: user.role },
@@ -70,16 +78,36 @@ const createAuthResponse = (res, user) => {
     { expiresIn: "1d", algorithm: "HS256" }
   );
 
+  const csrfToken = setAuthCookies(res, token);
+
   return res.json({
     success: true,
     message: "Authentication successful.",
-    token,
+    csrfToken,
     user: {
       id: user.id,
       full_name: user.full_name,
       email: user.email,
       role: user.role,
     },
+  });
+};
+
+// Logout clears the session + CSRF cookies server-side.
+const logout = (req, res) => {
+  clearAuthCookies(res);
+  return res.json({
+    success: true,
+    message: "Logged out successfully.",
+  });
+};
+
+// Lets a reloaded SPA recover its in-memory CSRF token for the
+// existing cookie session.
+const getCsrfToken = (req, res) => {
+  return res.json({
+    success: true,
+    csrfToken: ensureCsrfToken(req, res),
   });
 };
 
@@ -760,4 +788,6 @@ module.exports = {
   resendOTP,
   forgotPassword,
   resetPassword,
+  logout,
+  getCsrfToken,
 };

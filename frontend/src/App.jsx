@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
@@ -14,13 +14,10 @@ import "./App.css";
 
 function App() {
   const dispatch = useDispatch();
-  const { token, user } = useSelector((state) => state.auth);
-
+  // Restore the HttpOnly-cookie session (if any) on load.
   useEffect(() => {
-    if (token && !user) {
-      dispatch(fetchProfile());
-    }
-  }, [dispatch, token, user]);
+    dispatch(fetchProfile());
+  }, [dispatch]);
 
   return (
     <Routes>

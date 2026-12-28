@@ -2,7 +2,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { Activity, LogOut, UserRound } from "lucide-react";
 
-import { logout } from "../../features/authSlice";
+import { logoutUser } from "../../features/authSlice";
 
 // Top bar shared by the Student, Staff and Admin dashboards.
 // Handles logout itself so each dashboard does not need to repeat it.
@@ -13,7 +13,7 @@ function DashboardHeader() {
   const { user } = useSelector((state) => state.auth);
 
   const handleLogout = () => {
-    dispatch(logout());
+    dispatch(logoutUser());
     navigate("/login", { replace: true });
   };
 
