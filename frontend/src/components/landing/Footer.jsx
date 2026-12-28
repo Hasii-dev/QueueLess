@@ -1,4 +1,4 @@
-import { Activity } from "lucide-react";
+import { Activity, Mail, MapPin, MessageCircle } from "lucide-react";
 
 function Footer() {
   return (
@@ -26,12 +26,39 @@ function Footer() {
           <a href="#services">Services</a>
           <a href="#how-it-works">How it works</a>
           <a href="#about">About us</a>
+          <a href="#contact">Contact</a>
         </div>
 
-        <div className="footer-links">
-          <h4>Project</h4>
-          <a href="#contact">Contact</a>
-          <a href="#home">Back to top</a>
+        <div className="footer-links footer-contact">
+          <h4>Contact</h4>
+          <span className="footer-contact-name">Hasib Zahid</span>
+          <a href="mailto:hasibzahid12@gmail.com">
+            <Mail size={15} /> hasibzahid12@gmail.com
+          </a>
+          <a
+            href="https://wa.me/923359542742"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle size={15} /> WhatsApp: +92 335 9542742
+          </a>
+          <span className="footer-contact-item">
+            <MapPin size={15} /> Rawalpindi, Pakistan
+          </span>
+          <a
+            href="https://github.com/Hasii-dev"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub: Hasii-dev
+          </a>
+          <a
+            href="https://www.linkedin.com/in/haseeb-gul-zahid-a97848343/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            LinkedIn: haseeb-gul-zahid
+          </a>
         </div>
       </div>
 
