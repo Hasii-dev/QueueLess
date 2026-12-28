@@ -31,7 +31,6 @@ export default function Login() {
     otpRequired,
     otpEmail,
     otpPurpose,
-    demoOtp,
   } = useSelector((state) => state.auth);
 
   useEffect(() => {
@@ -45,12 +44,6 @@ export default function Login() {
       dispatch(resetAuth());
     };
   }, [user, navigate, dispatch]);
-
-  // Demo fallback: backend returned the code because email
-  // delivery is limited — pre-fill it for the tester.
-  useEffect(() => {
-    if (demoOtp) setOtp(demoOtp);
-  }, [demoOtp]);
 
   const handleChange = (e) => {
     setFormData({
@@ -106,7 +99,7 @@ export default function Login() {
         title="Verify your email"
         description={
           <>
-            {demoOtp ? "Enter the demo code shown below for " : "Enter the 6-digit code we sent to "}<strong>{otpEmail}</strong>.
+            Enter the 6-digit code we sent to <strong>{otpEmail}</strong>.
           </>
         }
       >
@@ -117,7 +110,6 @@ export default function Login() {
           isLoading={isLoading}
           isError={isError}
           message={message}
-          demoOtp={demoOtp}
           onSubmit={handleOTPSubmit}
           onResend={handleResendOTP}
           onBack={handleBackToLogin}

@@ -50,7 +50,7 @@ called — no more standing outside the office guessing.
 | Frontend | React 19, Vite, Redux Toolkit, React Router, Axios, Socket.IO client, Lucide icons |
 | Backend  | Node.js, Express 5, Socket.IO, JWT, bcryptjs, express-rate-limit |
 | Database | PostgreSQL (raw parameterized SQL, transactions + row locking for token issuing) |
-| Email    | Resend API (hosted) or Gmail App Password (local) for OTP delivery |
+| Email    | Brevo API (free, verified single sender) or Gmail App Password or Resend (verified domain) for OTP delivery |
 | Tests    | Node built-in test runner (backend controllers + auth middleware) |
 
 ## Screenshots
@@ -74,10 +74,15 @@ are never committed to this repo. On the live demo, ask the owner
 for the current demo credentials, or register a student account
 yourself.
 
-> Note: login always requires an email OTP. With Resend's free
-> `onboarding@resend.dev` sender, OTP email only delivers to the
-> Resend account owner's inbox until a custom domain is verified,
-> so public self-registration on the demo is limited.
+> Note: register/login always require an email OTP, and the code
+> is only ever sent by email — never shown on screen. To email
+> every user without owning a domain, use Brevo's free plan:
+> verify one sender email address in Brevo, then set
+> `BREVO_API_KEY` + `EMAIL_FROM` (that exact address) on the
+> backend. A Gmail App Password (`EMAIL_USER` +
+> `EMAIL_APP_PASSWORD`) also works. Resend only sends to everyone
+> from a verified domain; `onboarding@resend.dev` can only email
+> the Resend account owner.
 
 ## Local Setup
 
@@ -120,14 +125,14 @@ cd backend && npm test
 | Frontend | Vercel (Hobby) | Root directory `frontend`, env `VITE_API_URL` + `VITE_SOCKET_URL` pointing at the backend |
 | Backend  | Render (Free web service) | Blueprint in [`render.yaml`](render.yaml); start command runs the idempotent seed, then the API |
 | Database | Neon or Supabase (Free Postgres) | Connection string goes in `DATABASE_URL` (SSL handled automatically) |
-| Email    | Resend (Free) | `RESEND_API_KEY` + `EMAIL_FROM=onboarding@resend.dev` |
+| Email    | Brevo (Free) | Verify one sender email in Brevo, then `BREVO_API_KEY` + `EMAIL_FROM=<verified sender>` (300 emails/day free, sends to everyone) |
 
 Steps:
 
 1. Create a free Neon/Supabase Postgres and copy its connection
    string.
 2. On Render: **New → Blueprint**, connect this repo, and fill in
-   `DATABASE_URL`, `RESEND_API_KEY`, `FRONTEND_URL` (your Vercel
+   `DATABASE_URL`, `BREVO_API_KEY` + `EMAIL_FROM`, `FRONTEND_URL` (your Vercel
    URL, comma-separate previews if needed) and the `DEMO_*`
    account variables. `JWT_SECRET` is generated automatically.
 3. On Vercel: import this repo, set root directory to `frontend`,
@@ -147,7 +152,7 @@ QueueLess/
 │   ├── database/       schema.sql + idempotent seed.js
 │   ├── middleware/     JWT auth + role authorization
 │   ├── routes/         /api/auth, /api/appointments, /api/staff, /api/admin
-│   ├── services/       Email (Resend/Gmail) + Socket.IO emitter
+│   ├── services/       Email (Brevo/Gmail/Resend) + Socket.IO emitter
 │   └── tests/          Node test runner suites
 ├── frontend/           React + Vite SPA
 │   └── src/            Pages, dashboards, components, Redux store

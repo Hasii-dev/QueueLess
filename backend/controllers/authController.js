@@ -10,29 +10,23 @@ const {
   ensureCsrfToken,
 } = require("../utils/authCookies");
 
-// Demo fallback: Resend's onboarding@resend.dev sender can only
-// deliver to the Resend account owner until a domain is verified,
-// so OTP email to any other address fails. While that sender (or
-// DEMO_MODE=true) is in use, a failed delivery returns the OTP in
-// the API response as `demoOtp` so portfolio testers can still
-// register/log in. This only applies to register/login, where the
-// caller has just proved the account password — never to
-// password_reset, where knowing an email alone must not be enough.
-// With a verified sending domain the email succeeds and no OTP is
-// ever returned.
-const demoOtpFallbackEnabled = () =>
-  process.env.DEMO_MODE === "true" ||
-  !process.env.EMAIL_FROM ||
-  process.env.EMAIL_FROM === "onboarding@resend.dev";
+// OTPs are always emailed to the user and never returned in an API
+// response. If delivery fails (e.g. no verified sender configured
+// yet), the caller gets a specific 503 so the problem is visible
+// instead of a generic failure.
+const isEmailError = (error) =>
+  error &&
+  (error.code === "EMAIL_DELIVERY_FAILED" ||
+    error.code === "EMAIL_NOT_CONFIGURED");
 
-const otpResponseFields = (otpResult) =>
-  otpResult.demoOtp
-    ? {
-        demoOtp: otpResult.demoOtp,
-        message:
-          "Demo mode: email delivery is limited, so your verification code is shown on screen.",
-      }
-    : { message: "Verification code sent to your email." };
+const emailErrorResponse = (res) =>
+  res.status(503).json({
+    success: false,
+    message:
+      "We could not send the verification email. Email sending setup " +
+      "is incomplete on the server (a verified sender is required), " +
+      "so no code was sent. Please try again later or contact the admin.",
+  });
 
 const generateAndSendOTP = async (userId, email, purpose) => {
   // Prevent repeated OTP requests within 60 seconds
@@ -76,16 +70,6 @@ const generateAndSendOTP = async (userId, email, purpose) => {
   try {
     await sendOTPEmail(email, otp, purpose);
   } catch (error) {
-    if (
-      demoOtpFallbackEnabled() &&
-      (purpose === "register" || purpose === "login")
-    ) {
-      console.error(
-        "OTP email delivery failed, demo OTP returned instead:",
-        error.message
-      );
-      return { limited: false, emailDelivered: false, demoOtp: otp };
-    }
 
     await pool.query(
       `UPDATE email_otps
@@ -249,11 +233,12 @@ const register = async (req, res) => {
       success: true,
       requiresOTP: true,
       purpose: "register",
-      ...otpResponseFields(otpResult),
+      message: "Verification code sent to your email.",
       email: user.email,
     });
   } catch (error) {
     console.error("Registration error:", error.message);
+    if (isEmailError(error)) return emailErrorResponse(res);
 
     res.status(500).json({
       success: false,
@@ -332,11 +317,12 @@ const login = async (req, res) => {
       success: true,
       requiresOTP: true,
       purpose,
-      ...otpResponseFields(otpResult),
+      message: "Verification code sent to your email.",
       email: user.email,
     });
   } catch (error) {
     console.error("Login error:", error.message);
+    if (isEmailError(error)) return emailErrorResponse(res);
 
     res.status(500).json({
       success: false,
@@ -609,10 +595,11 @@ const resendOTP = async (req, res) => {
 
     return res.json({
       success: true,
-      ...otpResponseFields(otpResult),
+      message: "Verification code sent to your email.",
     });
   } catch (error) {
     console.error("Resend OTP error:", error.message);
+    if (isEmailError(error)) return emailErrorResponse(res);
 
     return res.status(500).json({
       success: false,

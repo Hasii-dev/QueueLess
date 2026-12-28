@@ -44,7 +44,6 @@ function OtpVerification({
   onSubmit,
   onResend,
   onBack,
-  demoOtp = "",
   submitLabel = "Verify code",
   loadingLabel = "Verifying...",
   backLabel = "Back to login",
@@ -74,14 +73,7 @@ function OtpVerification({
       {showError && (
         <AuthAlert id={errorId}>{message}</AuthAlert>
       )}
-      {demoOtp && (
-        <AuthAlert variant="success">
-          Demo mode: email delivery is limited, so your verification
-          code is <strong>{demoOtp}</strong>. It is filled in below —
-          just tap verify.
-        </AuthAlert>
-      )}
-      {!showError && resent && !demoOtp && (
+      {!showError && resent && (
         <AuthAlert variant="success">
           A new code is on its way to {email}.
         </AuthAlert>

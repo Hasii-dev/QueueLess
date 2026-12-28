@@ -1,12 +1,33 @@
 const nodemailer = require("nodemailer");
 
-// OTP email delivery, in priority order:
-// 1. Resend HTTPS API when RESEND_API_KEY is set (works on hosts
-//    that block SMTP, e.g. Render/Cloudflare). Sender comes from
-//    EMAIL_FROM. Note: Resend's onboarding@resend.dev sender can
-//    only deliver to the Resend account owner's own email until a
-//    domain is verified.
-// 2. Gmail SMTP via EMAIL_USER + EMAIL_APP_PASSWORD (local dev).
+// OTP email delivery. The code is ALWAYS emailed to the user; it is
+// never returned in an API response. Providers, in priority order:
+//
+// 1. Brevo HTTPS API (BREVO_API_KEY + EMAIL_FROM). Free plan, no
+//    domain needed: verify ONE sender email address in Brevo
+//    (Settings -> Senders -> Add a sender -> click the confirmation
+//    link in that inbox), set EMAIL_FROM to that exact address, and
+//    OTPs can be sent to everyone (300 emails/day free).
+// 2. Gmail SMTP (EMAIL_USER + EMAIL_APP_PASSWORD). Requires a Google
+//    App Password (2-Step Verification on, then myaccount.google.com
+//    -> App passwords). Sends to everyone from your Gmail address.
+// 3. Resend HTTPS API (RESEND_API_KEY + EMAIL_FROM). Only delivers
+//    to everyone when EMAIL_FROM is on a domain verified in Resend.
+//    The onboarding@resend.dev sender can ONLY email the Resend
+//    account owner, so it is kept last as an owner-only fallback
+//    until Brevo/Gmail is configured.
+//
+// If no provider can deliver, sendOTPEmail throws an error with
+// code "EMAIL_DELIVERY_FAILED" / "EMAIL_NOT_CONFIGURED" and the
+// auth controller returns a specific 503 instead of a generic 500.
+
+class EmailError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.name = "EmailError";
+    this.code = code;
+  }
+}
 
 const buildMessage = (otp, purpose) => {
   const subject =
@@ -34,6 +55,78 @@ const buildMessage = (otp, purpose) => {
   return { subject, text, html };
 };
 
+// A usable EMAIL_FROM for Brevo/Resend: set, and not Resend's
+// owner-only onboarding sender.
+const verifiedSender = () => {
+  const from = (process.env.EMAIL_FROM || "").trim();
+  if (!from || from === "onboarding@resend.dev") return null;
+  return from;
+};
+
+const sendViaBrevo = async (email, otp, purpose) => {
+  const { subject, text, html } = buildMessage(otp, purpose);
+  const sender = verifiedSender();
+  if (!sender) {
+    throw new EmailError(
+      "Brevo is configured but EMAIL_FROM is not a verified sender. " +
+        "Verify one sender email in Brevo and set EMAIL_FROM to it.",
+      "EMAIL_NOT_CONFIGURED"
+    );
+  }
+
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "api-key": process.env.BREVO_API_KEY,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      sender: { name: "QueueLess", email: sender },
+      to: [{ email }],
+      subject,
+      textContent: text,
+      htmlContent: html,
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new EmailError(
+      `Brevo email failed (${response.status}): ${detail.slice(0, 200)}`,
+      "EMAIL_DELIVERY_FAILED"
+    );
+  }
+};
+
+const sendViaGmail = async (email, otp, purpose) => {
+  const { subject, text, html } = buildMessage(otp, purpose);
+
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.EMAIL_USER,
+      // Google shows App Passwords with spaces; strip them.
+      pass: (process.env.EMAIL_APP_PASSWORD || "").replace(/\s+/g, ""),
+    },
+  });
+
+  try {
+    await transporter.sendMail({
+      from: `"QueueLess" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject,
+      text,
+      html,
+    });
+  } catch (error) {
+    throw new EmailError(
+      `Gmail email failed: ${error.message}`,
+      "EMAIL_DELIVERY_FAILED"
+    );
+  }
+};
+
 const sendViaResend = async (email, otp, purpose) => {
   const { subject, text, html } = buildMessage(otp, purpose);
   const from = process.env.EMAIL_FROM || "onboarding@resend.dev";
@@ -55,43 +148,30 @@ const sendViaResend = async (email, otp, purpose) => {
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(
-      `Resend email failed (${response.status}): ${detail.slice(0, 200)}`
+    throw new EmailError(
+      `Resend email failed (${response.status}): ${detail.slice(0, 200)}`,
+      "EMAIL_DELIVERY_FAILED"
     );
   }
 };
 
-const sendViaGmail = async (email, otp, purpose) => {
-  const { subject, text, html } = buildMessage(otp, purpose);
-
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_APP_PASSWORD,
-    },
-  });
-
-  await transporter.sendMail({
-    from: `"QueueLess" <${process.env.EMAIL_USER}>`,
-    to: email,
-    subject,
-    text,
-    html,
-  });
-};
-
 const sendOTPEmail = async (email, otp, purpose) => {
-  if (process.env.RESEND_API_KEY) {
-    return sendViaResend(email, otp, purpose);
+  if (process.env.BREVO_API_KEY) {
+    return sendViaBrevo(email, otp, purpose);
   }
   if (process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD) {
     return sendViaGmail(email, otp, purpose);
   }
-  throw new Error(
-    "Email is not configured: set RESEND_API_KEY (+ EMAIL_FROM) " +
-      "or EMAIL_USER + EMAIL_APP_PASSWORD."
+  if (process.env.RESEND_API_KEY) {
+    return sendViaResend(email, otp, purpose);
+  }
+  throw new EmailError(
+    "Email sending is not configured. Set BREVO_API_KEY + EMAIL_FROM " +
+      "(verified Brevo sender), or EMAIL_USER + EMAIL_APP_PASSWORD " +
+      "(Gmail App Password), or RESEND_API_KEY + EMAIL_FROM on a " +
+      "verified domain.",
+    "EMAIL_NOT_CONFIGURED"
   );
 };
 
-module.exports = { sendOTPEmail };
+module.exports = { sendOTPEmail, EmailError };
