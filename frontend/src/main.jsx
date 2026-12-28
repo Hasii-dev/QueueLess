@@ -11,6 +11,7 @@ import "./index.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./components/ui/ui.css";
+import "./styles/dashboard-polish.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

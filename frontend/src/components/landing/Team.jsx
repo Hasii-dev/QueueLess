@@ -5,20 +5,17 @@ const team = [
   {
     initials: "HZ",
     name: "Haseeb Zahid",
-    role: "Project Developer",
     image: haseebPhoto,
     featured: true,
   },
   {
     initials: "B",
     name: "Balaj",
-    role: "Project Developer",
     image: balajPhoto,
   },
   {
     initials: "A",
     name: "Atif",
-    role: "Project Developer",
   },
 ];
 
@@ -32,7 +29,7 @@ function Team() {
             Built with purpose. <span>Built together.</span>
           </h2>
           <p>
-            Meet the developers working on a simpler way to manage
+            Meet the team working on a simpler way to manage
             university queues and appointments.
           </p>
         </div>
@@ -56,7 +53,6 @@ function Team() {
               )}
 
               <h3>{member.name}</h3>
-              <p>{member.role}</p>
 
               <span className="team-member-label">QUEUELESS TEAM</span>
             </article>

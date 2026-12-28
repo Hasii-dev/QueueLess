@@ -30,7 +30,7 @@ function Footer() {
 
         <div className="footer-links">
           <h4>Project</h4>
-          <a href="#team">Development team</a>
+          <a href="#team">Team</a>
           <a href="#contact">Contact</a>
           <a href="#home">Back to top</a>
         </div>
@@ -39,7 +39,7 @@ function Footer() {
       <div className="container footer-bottom">
         <span>© 2026 QueueLess. University Queue Management System.</span>
         <span className="footer-made">
-          Made by our team <Heart size={14} />
+          Built by Hasib Zahid <Heart size={14} />
         </span>
       </div>
     </footer>

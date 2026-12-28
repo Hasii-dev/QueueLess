@@ -1,0 +1,349 @@
+/*
+ * QueueLess dashboard polish layer (admin / staff / student).
+ * Imported last in main.jsx so it refines the existing sd- / ad- / st- /
+ * ql- dashboard styles without editing them. Visual only: gradients,
+ * depth, hover feedback, focus and responsive spacing.
+ */
+
+/* ----- Page backdrop ----- */
+.sd-shell {
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgba(13, 169, 154, 0.14), transparent 60%),
+    radial-gradient(700px 380px at -10% 110%, rgba(16, 43, 70, 0.1), transparent 60%),
+    var(--ql-surface-muted);
+}
+
+.sd-main {
+  min-width: 0;
+}
+
+.sd-content {
+  animation: ql-fade-up 0.45s ease both;
+}
+
+@keyframes ql-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ----- Sidebar ----- */
+.sd-sidebar {
+  background: linear-gradient(180deg, #0b2138 0%, var(--ql-navy-900) 45%, #0d4f4a 130%);
+  box-shadow: 12px 0 32px rgba(16, 43, 70, 0.16);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+.sd-brand__icon {
+  background: linear-gradient(135deg, #14c8b4, var(--ql-teal-600));
+}
+
+.sd-nav__link {
+  border-radius: 11px;
+  transition: background var(--ql-transition-fast), color var(--ql-transition-fast),
+    transform var(--ql-transition-fast);
+}
+
+.sd-nav__link:hover {
+  transform: translateX(3px);
+}
+
+.sd-nav__link.is-active {
+  background: linear-gradient(90deg, rgba(13, 169, 154, 0.32), rgba(13, 169, 154, 0.1));
+  box-shadow: inset 3px 0 0 #2dd4bf, 0 6px 16px rgba(13, 169, 154, 0.18);
+}
+
+.sd-sidebar__user {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(6px);
+}
+
+.sd-avatar {
+  background: linear-gradient(135deg, #14c8b4, var(--ql-teal-600));
+  box-shadow: 0 6px 14px rgba(13, 169, 154, 0.35);
+}
+
+/* ----- Topbar ----- */
+.sd-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--ql-z-sticky);
+  backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.82);
+  border-bottom: 1px solid rgba(231, 237, 243, 0.9);
+}
+
+.sd-topbar__title {
+  font-family: var(--ql-font-heading);
+  letter-spacing: -0.01em;
+}
+
+.sd-icon-button {
+  transition: background var(--ql-transition-fast), transform var(--ql-transition-fast);
+}
+
+.sd-icon-button:hover {
+  transform: translateY(-1px);
+}
+
+/* ----- Welcome banner ----- */
+.sd-welcome {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background:
+    radial-gradient(520px 240px at 100% 0%, rgba(45, 212, 191, 0.35), transparent 60%),
+    linear-gradient(120deg, #0b2138, var(--ql-navy-700) 55%, #0d6b60);
+  box-shadow: 0 22px 44px rgba(16, 43, 70, 0.28);
+}
+
+.sd-welcome::after {
+  content: "";
+  position: absolute;
+  right: -70px;
+  bottom: -110px;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  border: 42px solid rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.sd-welcome__title {
+  letter-spacing: -0.02em;
+}
+
+.sd-welcome__eyebrow {
+  letter-spacing: 0.16em;
+}
+
+.sd-welcome__icon {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(6px);
+}
+
+/* ----- Cards & stats ----- */
+.ql-card {
+  border-radius: 18px;
+  border-color: rgba(216, 226, 235, 0.85);
+  box-shadow: 0 10px 30px rgba(23, 55, 76, 0.06);
+  transition: box-shadow var(--ql-transition-base), transform var(--ql-transition-base);
+}
+
+.ql-card:hover {
+  box-shadow: 0 18px 40px rgba(23, 55, 76, 0.1);
+}
+
+.ql-card__title {
+  font-family: var(--ql-font-heading);
+  letter-spacing: -0.01em;
+}
+
+.ql-stat {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  transition: transform var(--ql-transition-base), box-shadow var(--ql-transition-base);
+}
+
+.ql-stat::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--ql-teal-500), #2dd4bf);
+}
+
+.ql-stat--info::before { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+.ql-stat--warning::before { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.ql-stat--danger::before { background: linear-gradient(90deg, #dc2626, #f87171); }
+.ql-stat--violet::before { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+.ql-stat--neutral::before { background: linear-gradient(90deg, #64748b, #94a3b8); }
+
+.ql-stat:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 38px rgba(23, 55, 76, 0.13);
+}
+
+.ql-stat__value {
+  font-family: var(--ql-font-heading);
+  letter-spacing: -0.02em;
+}
+
+.ql-stat__icon {
+  border-radius: 14px;
+}
+
+/* ----- Buttons, inputs, badges ----- */
+.ql-button {
+  border-radius: 11px;
+  font-weight: var(--ql-weight-bold);
+  transition: transform var(--ql-transition-fast), box-shadow var(--ql-transition-fast),
+    background var(--ql-transition-fast);
+}
+
+.ql-button--primary {
+  background: linear-gradient(135deg, #0fbfa9, var(--ql-teal-600));
+  box-shadow: 0 10px 22px rgba(13, 169, 154, 0.32);
+}
+
+.ql-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ql-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.ql-input {
+  border-radius: 11px;
+  transition: border-color var(--ql-transition-fast), box-shadow var(--ql-transition-fast);
+}
+
+.ql-input:focus {
+  border-color: var(--ql-teal-500);
+  box-shadow: 0 0 0 4px rgba(13, 169, 154, 0.16);
+  outline: none;
+}
+
+.ql-badge {
+  border-radius: 999px;
+  font-weight: var(--ql-weight-bold);
+  letter-spacing: 0.01em;
+}
+
+/* ----- Appointments / queue ----- */
+.sd-appointment {
+  border-radius: 16px;
+  transition: transform var(--ql-transition-base), box-shadow var(--ql-transition-base),
+    border-color var(--ql-transition-base);
+}
+
+.sd-appointment:hover {
+  transform: translateY(-2px);
+  border-color: rgba(13, 169, 154, 0.45);
+  box-shadow: 0 16px 34px rgba(23, 55, 76, 0.11);
+}
+
+.sd-token {
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0b2138, #0d6b60);
+  color: #ffffff;
+  box-shadow: 0 16px 32px rgba(13, 107, 96, 0.3);
+}
+
+.sd-token__value {
+  font-family: var(--ql-font-heading);
+  letter-spacing: 0.02em;
+}
+
+.sd-turn-banner {
+  border-radius: 18px;
+  box-shadow: 0 18px 38px rgba(13, 169, 154, 0.22);
+}
+
+.sd-notice,
+.sd-connection {
+  border-radius: 14px;
+}
+
+/* ----- Admin: charts, tables, chips ----- */
+.ad-chart,
+.ad-section {
+  border-radius: 18px;
+}
+
+.ad-table-wrap {
+  border-radius: 16px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ad-table tbody tr {
+  transition: background var(--ql-transition-fast);
+}
+
+.ad-table tbody tr:hover {
+  background: var(--ql-teal-50);
+}
+
+.ad-person__avatar {
+  background: linear-gradient(135deg, #14c8b4, var(--ql-teal-600));
+  color: #ffffff;
+}
+
+.ad-chip,
+.ad-segmented {
+  border-radius: 999px;
+}
+
+.ad-segmented__button {
+  border-radius: 999px;
+  transition: background var(--ql-transition-fast), color var(--ql-transition-fast);
+}
+
+.ad-bar__fill,
+.ad-hbar__fill {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ql-teal-600), #2dd4bf);
+  transition: width 0.6s ease;
+}
+
+.ad-search__input {
+  border-radius: 999px;
+}
+
+.ad-search__input:focus {
+  border-color: var(--ql-teal-500);
+  box-shadow: 0 0 0 4px rgba(13, 169, 154, 0.16);
+  outline: none;
+}
+
+/* ----- Staff panels ----- */
+.st-panel,
+.staff-panel {
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(23, 55, 76, 0.06);
+}
+
+.staff-queue-table tbody tr {
+  transition: background var(--ql-transition-fast);
+}
+
+.staff-queue-table tbody tr:hover {
+  background: var(--ql-teal-50);
+}
+
+/* ----- Empty states & footer ----- */
+.ql-empty {
+  border-radius: 18px;
+  border: 1.5px dashed var(--ql-border-strong);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.sd-footer {
+  padding: var(--ql-space-5) 0 var(--ql-space-2);
+  color: var(--ql-text-muted);
+  font-size: var(--ql-text-sm);
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+/* ----- Responsive ----- */
+@media (max-width: 720px) {
+  .sd-welcome {
+    border-radius: 18px;
+  }
+
+  .ql-stat:hover,
+  .sd-appointment:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-content {
+    animation: none;
+  }
+}
