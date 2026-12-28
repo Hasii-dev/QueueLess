@@ -115,6 +115,115 @@ let cachedGmailAccessTokenExpiresAt = 0;
 const headerSafe = (value) =>
   String(value ?? "").replace(/[\r\n]+/g, " ").trim();
 
+// Google OAuth credential shapes are distinctive:
+//   client_id     -> "...apps.googleusercontent.com"
+//   client_secret -> "GOCSPX-..."
+//   refresh_token -> "1//..."
+//   user          -> an email address
+// If the four Railway variables were pasted into each other's fields
+// (a common dashboard mistake, and exactly what produces invalid_grant
+// while the same values work in OAuth Playground), classify by shape
+// and use each value in its correct role. Only reassigns when every
+// shape is found exactly once; otherwise values are used as named.
+const cleanCredential = (value) => {
+  // No legitimate OAuth credential contains whitespace; strip it all
+  // (line-wrapped pastes). Decode once if pasted URL-encoded.
+  let cleaned = String(value ?? "").replace(/\s+/g, "");
+  if (/%[0-9a-fA-F]{2}/.test(cleaned)) {
+    try {
+      cleaned = decodeURIComponent(cleaned);
+    } catch {
+      // keep as-is
+    }
+  }
+  return cleaned;
+};
+
+const resolveGmailCredentials = () => {
+  const named = {
+    clientId: cleanCredential(env("GMAIL_CLIENT_ID")),
+    clientSecret: cleanCredential(env("GMAIL_CLIENT_SECRET")),
+    refreshToken: cleanCredential(env("GMAIL_REFRESH_TOKEN")),
+    user: env("GMAIL_USER"),
+  };
+  const values = [named.clientId, named.clientSecret, named.refreshToken, named.user];
+  const byShape = {
+    clientId: values.filter((v) => v.endsWith(".apps.googleusercontent.com")),
+    clientSecret: values.filter((v) => v.startsWith("GOCSPX-")),
+    refreshToken: values.filter((v) => v.startsWith("1//")),
+    user: values.filter((v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)),
+  };
+  if (Object.values(byShape).every((matches) => matches.length === 1)) {
+    return {
+      clientId: byShape.clientId[0],
+      clientSecret: byShape.clientSecret[0],
+      refreshToken: byShape.refreshToken[0],
+      user: byShape.user[0],
+      reassigned:
+        byShape.clientId[0] !== named.clientId ||
+        byShape.clientSecret[0] !== named.clientSecret ||
+        byShape.refreshToken[0] !== named.refreshToken ||
+        byShape.user[0] !== named.user,
+    };
+  }
+  return { ...named, reassigned: false };
+};
+
+// Safe diagnostics: lengths and shape flags only, never values.
+const gmailCredentialShape = () => {
+  const describe = (name) => {
+    const raw = String(process.env[name] ?? "");
+    const value = cleanCredential(env(name));
+    return (
+      `${name}[len=${value.length}` +
+      ` clientIdShape=${value.endsWith(".apps.googleusercontent.com")}` +
+      ` secretShape=${value.startsWith("GOCSPX-")}` +
+      ` refreshShape=${value.startsWith("1//")}` +
+      ` emailShape=${/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)}` +
+      ` hadWhitespace=${/\s/.test(raw.trim())}` +
+      ` hadQuotes=${/^["']|["']$/.test(raw.trim())}]`
+    );
+  };
+  return [
+    "GMAIL_CLIENT_ID",
+    "GMAIL_CLIENT_SECRET",
+    "GMAIL_REFRESH_TOKEN",
+    "GMAIL_USER",
+  ]
+    .map(describe)
+    .join(" ");
+};
+
+const requestGmailToken = async (credentials, useBasicAuth) => {
+  // Refresh-token grant. No redirect_uri (that belongs to the
+  // authorization-code grant; Google rejects a mismatched one here).
+  const fields = {
+    refresh_token: credentials.refreshToken,
+    grant_type: "refresh_token",
+  };
+  const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+  if (useBasicAuth) {
+    // client_secret_basic: credentials in the Authorization header.
+    headers.Authorization =
+      "Basic " +
+      Buffer.from(`${credentials.clientId}:${credentials.clientSecret}`).toString(
+        "base64"
+      );
+  } else {
+    // client_secret_post: credentials in the form body (Playground style).
+    fields.client_id = credentials.clientId;
+    fields.client_secret = credentials.clientSecret;
+  }
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers,
+    body: new URLSearchParams(fields).toString(),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const data = await response.json().catch(() => null);
+  return { response, data };
+};
+
 const getGmailAccessToken = async () => {
   if (
     cachedGmailAccessToken &&
@@ -123,36 +232,49 @@ const getGmailAccessToken = async () => {
     return cachedGmailAccessToken;
   }
 
-  // Refresh-token grant: exactly these four form fields. No
-  // redirect_uri (that belongs to the authorization-code grant and
-  // Google rejects the refresh grant if it does not match).
-  const body = new URLSearchParams({
-    client_id: env("GMAIL_CLIENT_ID"),
-    client_secret: env("GMAIL_CLIENT_SECRET"),
-    refresh_token: env("GMAIL_REFRESH_TOKEN"),
-    grant_type: "refresh_token",
-  }).toString();
-
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-    signal: AbortSignal.timeout(10_000),
-  });
-
-  const data = await response.json().catch(() => null);
+  const credentials = resolveGmailCredentials();
+  // Body credentials first (what OAuth Playground uses); if Google
+  // rejects, retry once with HTTP Basic client authentication.
+  let { response, data } = await requestGmailToken(credentials, false);
+  let attempt = "client_secret_post";
   if (!response.ok || !data?.access_token) {
-    // error + error_description are Google's generic codes (e.g.
-    // invalid_grant / "Token has been expired or revoked."); they never
-    // echo the submitted credentials, and they are what distinguishes
-    // a revoked/expired refresh token from a client mismatch.
-    const detail = [data?.error, data?.error_description]
+    const firstDetail = [data?.error, data?.error_description]
       .filter(Boolean)
       .join(": ");
-    throw new EmailError(
-      `Gmail API token request failed (${response.status})` +
-        (detail ? `: ${String(detail).slice(0, 200)}` : ""),
-      "EMAIL_DELIVERY_FAILED"
+    const retry = await requestGmailToken(credentials, true);
+    if (retry.response.ok && retry.data?.access_token) {
+      response = retry.response;
+      data = retry.data;
+      attempt = "client_secret_basic";
+    } else {
+      // error + error_description are Google's generic codes (e.g.
+      // invalid_grant / "Token has been expired or revoked."); they
+      // never echo submitted credentials. Shape diagnostics show
+      // whether Railway values landed in the wrong variables.
+      const detail = [retry.data?.error, retry.data?.error_description]
+        .filter(Boolean)
+        .join(": ");
+      console.error(
+        "Gmail API token request failed:",
+        `post(${response.status}) ${firstDetail || "no detail"};`,
+        `basic(${retry.response.status}) ${detail || "no detail"};`,
+        `reassignedByShape=${credentials.reassigned};`,
+        gmailCredentialShape()
+      );
+      throw new EmailError(
+        `Gmail API token request failed (${retry.response.status})` +
+          (detail ? `: ${String(detail).slice(0, 200)}` : ""),
+        "EMAIL_DELIVERY_FAILED"
+      );
+    }
+  }
+  if (credentials.reassigned || attempt === "client_secret_basic") {
+    console.warn(
+      "Gmail API token obtained via",
+      attempt,
+      `reassignedByShape=${credentials.reassigned};`,
+      "check Railway GMAIL_* variable assignment.",
+      gmailCredentialShape()
     );
   }
 
@@ -182,7 +304,7 @@ const sendViaGmailApi = async (email, otp, purpose) => {
   const accessToken = await getGmailAccessToken();
   const boundary = "queueless_boundary";
   const message = [
-    `From: QueueLess <${headerSafe(env("GMAIL_USER"))}>`,
+    `From: QueueLess <${headerSafe(resolveGmailCredentials().user)}>`,
     `To: ${headerSafe(email)}`,
     `Subject: ${headerSafe(subject)}`,
     "MIME-Version: 1.0",
