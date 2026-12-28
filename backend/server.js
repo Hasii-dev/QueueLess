@@ -37,8 +37,14 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 // Global middleware
-const frontendOrigin =
-  process.env.FRONTEND_URL || "http://localhost:5173";
+// FRONTEND_URL may list several origins comma-separated
+// (production + preview deployments).
+const frontendOrigins = (
+  process.env.FRONTEND_URL || "http://localhost:5173"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 // Security headers (Helmet-equivalent for this JSON API, no extra
 // dependency): deny framing, no MIME sniffing, strict referrer,
@@ -61,7 +67,7 @@ app.use((req, res, next) => {
 
 app.use(
   cors({
-    origin: frontendOrigin,
+    origin: frontendOrigins,
   })
 );
 
@@ -73,7 +79,7 @@ const server = http.createServer(app);
 // Create Socket.IO server
 const io = new Server(server, {
   cors: {
-  origin: frontendOrigin,
+  origin: frontendOrigins,
   methods: ["GET", "POST"],
 },
 });

@@ -1,0 +1,46 @@
+# QueueLess backend on Render (free plan) + Neon/Supabase Postgres.
+# Render dashboard: New > Blueprint > connect Hasii-dev/QueueLess.
+# Fill every sync:false variable in the dashboard; never commit
+# real values. Free web services sleep after inactivity, so the
+# first request after a break can take ~30-60 seconds.
+services:
+  - type: web
+    name: queueless-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    # Seed is idempotent: schema + departments + demo accounts
+    # (from env) are created/verified before the API starts.
+    startCommand: npm run seed && npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_TIMEZONE
+        value: Asia/Karachi
+      - key: EMAIL_FROM
+        value: onboarding@resend.dev
+      # Comma-separated allowed frontend origins (production +
+      # preview), e.g. https://queueless.vercel.app
+      - key: FRONTEND_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Neon/Supabase connection string (with ?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # Resend API key for OTP email (free plan)
+      - key: RESEND_API_KEY
+        sync: false
+      # Demo accounts (created by seed on first deploy only).
+      # Use an email that can receive the OTP: with Resend's
+      # onboarding sender that must be the Resend account owner.
+      - key: DEMO_ADMIN_EMAIL
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_STAFF_EMAIL
+        sync: false
+      - key: DEMO_STAFF_PASSWORD
+        sync: false
