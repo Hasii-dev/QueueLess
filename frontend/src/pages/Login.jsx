@@ -127,6 +127,10 @@ export default function Login() {
       footer={
         <>
           <p>
+            Forgot your password?{" "}
+            <Link to="/forgot-password">Reset it</Link>
+          </p>
+          <p>
             Don&apos;t have an account?{" "}
             <Link to="/register">Create account</Link>
           </p>

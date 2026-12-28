@@ -27,6 +27,16 @@ const resendOTP = async (otpData) => {
   return response.data;
 };
 
+const forgotPassword = async (userData) => {
+  const response = await api.post("/auth/forgot-password", userData);
+  return response.data;
+};
+
+const resetPassword = async (resetData) => {
+  const response = await api.post("/auth/reset-password", resetData);
+  return response.data;
+};
+
 const getProfile = async () => {
   const response = await api.get("/profile");
   return response.data;
@@ -41,6 +51,8 @@ const authService = {
   register,
   verifyOTP,
   resendOTP,
+  forgotPassword,
+  resetPassword,
   getProfile,
   logout,
 };

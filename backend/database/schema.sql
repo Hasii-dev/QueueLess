@@ -80,13 +80,18 @@ CREATE TABLE IF NOT EXISTS queue_tokens (
 );
 
 -- 5. Email OTP Verification
+-- Existing databases: allow the password-reset purpose once with:
+--   ALTER TABLE email_otps DROP CONSTRAINT IF EXISTS
+--       email_otps_purpose_check;
+--   ALTER TABLE email_otps ADD CONSTRAINT email_otps_purpose_check
+--       CHECK (purpose IN ('register', 'login', 'password_reset'));
 CREATE TABLE IF NOT EXISTS email_otps (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL
         REFERENCES users(id) ON DELETE CASCADE,
     otp_hash VARCHAR(255) NOT NULL,
     purpose VARCHAR(20) NOT NULL
-        CHECK (purpose IN ('register', 'login')),
+        CHECK (purpose IN ('register', 'login', 'password_reset')),
     expires_at TIMESTAMP NOT NULL,
     attempts INTEGER DEFAULT 0,
     consumed_at TIMESTAMP,

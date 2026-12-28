@@ -8,6 +8,8 @@ const {
   login,
   verifyOTP,
   resendOTP,
+  forgotPassword,
+  resetPassword,
 } = require("../controllers/authController");
 
 // Registration: maximum 5 attempts per 15 minutes
@@ -58,9 +60,35 @@ const resendOTPLimiter = rateLimit({
   },
 });
 
+// Forgot password: maximum 3 requests per 15 minutes
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password reset requests. Please try again after 15 minutes.",
+  },
+});
+
+// Reset password: maximum 5 attempts per 15 minutes
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password reset attempts. Please try again after 15 minutes.",
+  },
+});
+
 router.post("/register", registerLimiter, register);
 router.post("/login", loginLimiter, login);
 router.post("/verify-otp", verifyOTPLimiter, verifyOTP);
 router.post("/resend-otp", resendOTPLimiter, resendOTP);
+router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
+router.post("/reset-password", resetPasswordLimiter, resetPassword);
 
 module.exports = router;

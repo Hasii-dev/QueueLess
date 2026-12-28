@@ -14,7 +14,9 @@ const sendOTPEmail = async (email, otp, purpose) => {
   const subject =
     purpose === "register"
       ? "Verify Your QueueLess Account"
-      : "QueueLess Login Verification";
+      : purpose === "password_reset"
+        ? "Reset Your QueueLess Password"
+        : "QueueLess Login Verification";
 
   await transporter.sendMail({
     from: `"QueueLess" <${process.env.EMAIL_USER}>`,

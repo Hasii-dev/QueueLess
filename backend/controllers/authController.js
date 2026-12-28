@@ -535,9 +535,229 @@ const resendOTP = async (req, res) => {
   }
 };
 
+// Forgot password: same flow for student, staff and admin accounts.
+// The response is always generic so it never reveals whether an
+// account exists for the submitted email (no user enumeration).
+const forgotPassword = async (req, res) => {
+  const genericMessage =
+    "If an account with this email exists, a password reset code has been sent.";
+
+  try {
+    const { email } = req.body || {};
+
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      email.length > 254
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid email address is required.",
+      });
+    }
+
+    const result = await pool.query(
+      "SELECT id, email FROM users WHERE email = $1",
+      [email.toLowerCase().trim()]
+    );
+
+    if (result.rows.length > 0) {
+      const user = result.rows[0];
+
+      try {
+        // OTP is bcrypt-hashed, expires in 5 minutes, 60s resend cooldown.
+        // A "limited" result or a mail failure stays hidden behind the
+        // generic response.
+        await generateAndSendOTP(user.id, user.email, "password_reset");
+      } catch (mailError) {
+        console.error("Password reset email error:", mailError.message);
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: genericMessage,
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error.message);
+
+    // Still generic: do not leak account existence through errors.
+    return res.json({
+      success: true,
+      message: genericMessage,
+    });
+  }
+};
+
+// Reset password with the emailed OTP (all roles).
+const resetPassword = async (req, res) => {
+  const client = await pool.connect();
+  let transactionStarted = false;
+
+  try {
+    const { email, otp } = req.body || {};
+    const newPassword =
+      (req.body || {}).newPassword ??
+      (req.body || {}).new_password ??
+      (req.body || {}).password;
+
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      email.length > 254 ||
+      (typeof otp !== "string" && typeof otp !== "number") ||
+      typeof newPassword !== "string" ||
+      !newPassword ||
+      newPassword.length > 128
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Email, reset code and new password are required.",
+      });
+    }
+
+    if (!/^\d{6}$/.test(String(otp))) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid 6-digit reset code.",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be at least 8 characters.",
+      });
+    }
+
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    const userResult = await client.query(
+      "SELECT id, email FROM users WHERE email = $1",
+      [email.toLowerCase().trim()]
+    );
+
+    if (userResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired reset code.",
+      });
+    }
+
+    const user = userResult.rows[0];
+
+    const otpResult = await client.query(
+      `SELECT id, otp_hash, attempts
+       FROM email_otps
+       WHERE user_id = $1
+         AND purpose = 'password_reset'
+         AND consumed_at IS NULL
+         AND expires_at > NOW()
+       ORDER BY created_at DESC
+       LIMIT 1
+       FOR UPDATE`,
+      [user.id]
+    );
+
+    if (otpResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired reset code.",
+      });
+    }
+
+    const savedOTP = otpResult.rows[0];
+
+    if (savedOTP.attempts >= 5) {
+      await client.query(
+        "UPDATE email_otps SET consumed_at = NOW() WHERE id = $1",
+        [savedOTP.id]
+      );
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return res.status(429).json({
+        success: false,
+        message: "Too many attempts. Request a new reset code.",
+      });
+    }
+
+    const otpMatches = await bcrypt.compare(
+      String(otp),
+      savedOTP.otp_hash
+    );
+
+    if (!otpMatches) {
+      await client.query(
+        "UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1",
+        [savedOTP.id]
+      );
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return res.status(400).json({
+        success: false,
+        message: "Incorrect reset code.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+
+    // The OTP proves email ownership, so the account is verified too.
+    await client.query(
+      `UPDATE users
+       SET password_hash = $1, is_email_verified = TRUE
+       WHERE id = $2`,
+      [passwordHash, user.id]
+    );
+
+    // Invalidate the reset OTP and every other outstanding OTP.
+    await client.query(
+      `UPDATE email_otps
+       SET consumed_at = NOW()
+       WHERE user_id = $1 AND consumed_at IS NULL`,
+      [user.id]
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return res.json({
+      success: true,
+      message: "Password reset successful. Please log in with your new password.",
+    });
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Transaction rollback error:", rollbackError.message);
+      }
+    }
+
+    console.error("Reset password error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Password reset failed. Please try again.",
+    });
+  } finally {
+    client.release();
+  }
+};
+
 module.exports = {
   register,
   login,
   verifyOTP,
   resendOTP,
+  forgotPassword,
+  resetPassword,
 };
