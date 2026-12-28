@@ -50,7 +50,7 @@ called — no more standing outside the office guessing.
 | Frontend | React 19, Vite, Redux Toolkit, React Router, Axios, Socket.IO client, Lucide icons |
 | Backend  | Node.js, Express 5, Socket.IO, JWT, bcryptjs, express-rate-limit |
 | Database | PostgreSQL (raw parameterized SQL, transactions + row locking for token issuing) |
-| Email    | Mailjet API (free, validated single sender) or Brevo API or Gmail App Password or Resend (verified domain) for OTP delivery |
+| Email    | SendGrid API (free, verified Single Sender) or Mailjet API or Brevo API or Gmail App Password or Resend (verified domain) for OTP delivery |
 | Tests    | Node built-in test runner (backend controllers + auth middleware) |
 
 ## Screenshots
@@ -76,10 +76,11 @@ yourself.
 
 > Note: register/login always require an email OTP, and the code
 > is only ever sent by email — never shown on screen. To email
-> every user without owning a domain, use Mailjet's free plan:
-> validate one sender email address in Mailjet, then set
-> `MAILJET_API_KEY` + `MAILJET_SECRET_KEY` + `EMAIL_FROM` (that
-> exact address) on the backend. Brevo's free plan
+> every user without owning a domain, use SendGrid's free plan:
+> verify one Single Sender email address in SendGrid, then set
+> `SENDGRID_API_KEY` + `EMAIL_FROM` (that exact address) on the
+> backend. Mailjet (`MAILJET_API_KEY` + `MAILJET_SECRET_KEY` +
+> `EMAIL_FROM`, validated sender) and Brevo's free plan
 > (`BREVO_API_KEY` + `EMAIL_FROM`, verified sender) also works. A Gmail App Password (`EMAIL_USER` +
 > `EMAIL_APP_PASSWORD`) also works. Resend only sends to everyone
 > from a verified domain; `onboarding@resend.dev` can only email
@@ -126,14 +127,14 @@ cd backend && npm test
 | Frontend | Vercel (Hobby) | Root directory `frontend`, env `VITE_API_URL` + `VITE_SOCKET_URL` pointing at the backend |
 | Backend  | Render (Free web service) | Blueprint in [`render.yaml`](render.yaml); start command runs the idempotent seed, then the API |
 | Database | Neon or Supabase (Free Postgres) | Connection string goes in `DATABASE_URL` (SSL handled automatically) |
-| Email    | Mailjet (Free) | Validate one sender email in Mailjet, then `MAILJET_API_KEY` + `MAILJET_SECRET_KEY` + `EMAIL_FROM=<validated sender>` (200 emails/day free, sends to everyone) |
+| Email    | SendGrid (Free) | Verify one Single Sender email in SendGrid, then `SENDGRID_API_KEY` + `EMAIL_FROM=<verified sender>` (sends to everyone) |
 
 Steps:
 
 1. Create a free Neon/Supabase Postgres and copy its connection
    string.
 2. On Render: **New → Blueprint**, connect this repo, and fill in
-   `DATABASE_URL`, `MAILJET_API_KEY` + `MAILJET_SECRET_KEY` + `EMAIL_FROM`, `FRONTEND_URL` (your Vercel
+   `DATABASE_URL`, `SENDGRID_API_KEY` + `EMAIL_FROM`, `FRONTEND_URL` (your Vercel
    URL, comma-separate previews if needed) and the `DEMO_*`
    account variables. `JWT_SECRET` is generated automatically.
 3. On Vercel: import this repo, set root directory to `frontend`,
@@ -153,7 +154,7 @@ QueueLess/
 │   ├── database/       schema.sql + idempotent seed.js
 │   ├── middleware/     JWT auth + role authorization
 │   ├── routes/         /api/auth, /api/appointments, /api/staff, /api/admin
-│   ├── services/       Email (Mailjet/Brevo/Gmail/Resend) + Socket.IO emitter
+│   ├── services/       Email (SendGrid/Mailjet/Brevo/Gmail/Resend) + Socket.IO emitter
 │   └── tests/          Node test runner suites
 ├── frontend/           React + Vite SPA
 │   └── src/            Pages, dashboards, components, Redux store
