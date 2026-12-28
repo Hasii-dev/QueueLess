@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Activity, Mail, MapPin, MessageCircle } from "lucide-react";
 
 function Footer() {
@@ -27,6 +28,8 @@ function Footer() {
           <a href="#how-it-works">How it works</a>
           <a href="#about">About us</a>
           <a href="#contact">Contact</a>
+          <Link to="/privacy">Privacy Policy</Link>
+          <Link to="/terms">Terms of Service</Link>
         </div>
 
         <div className="footer-links footer-contact">

@@ -13,6 +13,7 @@ import "./styles/base.css";
 import "./components/ui/ui.css";
 import "./styles/dashboard-polish.css";
 import "./styles/redesign.css";
+import "./styles/legal.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
