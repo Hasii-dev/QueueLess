@@ -6,7 +6,7 @@ department, staff approve it and issue a digital token, and the
 student gets a **real-time update** (Socket.IO) when their turn is
 called — no more standing outside the office guessing.
 
-> **Live demo:** _deployment in progress — link will be added here._
+> **Live demo:** https://queueless-one-chi.vercel.app/
 > The free backend sleeps after inactivity, so the first request
 > can take 30–60 seconds to wake up.
 
