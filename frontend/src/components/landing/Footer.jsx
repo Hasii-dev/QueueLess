@@ -1,4 +1,4 @@
-import { Activity, Heart } from "lucide-react";
+import { Activity } from "lucide-react";
 
 function Footer() {
   return (
@@ -30,7 +30,6 @@ function Footer() {
 
         <div className="footer-links">
           <h4>Project</h4>
-          <a href="#team">Team</a>
           <a href="#contact">Contact</a>
           <a href="#home">Back to top</a>
         </div>
@@ -38,9 +37,7 @@ function Footer() {
 
       <div className="container footer-bottom">
         <span>© 2026 QueueLess. University Queue Management System.</span>
-        <span className="footer-made">
-          Built by Hasib Zahid <Heart size={14} />
-        </span>
+        <span className="footer-made">Skip the line. Save your time.</span>
       </div>
     </footer>
   );

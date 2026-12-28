@@ -3,7 +3,6 @@ import Hero from "../components/landing/Hero";
 import Services from "../components/landing/Services";
 import HowItWorks from "../components/landing/HowItWorks";
 import Benefits from "../components/landing/Benefits";
-import Team from "../components/landing/Team";
 import CTA from "../components/landing/CTA";
 import Footer from "../components/landing/Footer";
 
@@ -17,7 +16,6 @@ function LandingPage() {
         <Services />
         <HowItWorks />
         <Benefits />
-        <Team />
         <CTA />
       </main>
       <Footer />
