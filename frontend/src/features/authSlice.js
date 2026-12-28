@@ -93,6 +93,9 @@ const authSlice = createSlice({
     otpRequired: false,
     otpEmail: "",
     otpPurpose: "",
+    // Demo-only: set when the backend could not email the OTP
+    // (unverified Resend sender) and returned it for the tester.
+    demoOtp: "",
   },
 
   reducers: {
@@ -107,6 +110,7 @@ const authSlice = createSlice({
       state.otpRequired = false;
       state.otpEmail = "";
       state.otpPurpose = "";
+      state.demoOtp = "";
     },
 
     resetAuth: (state) => {
@@ -130,6 +134,10 @@ const authSlice = createSlice({
         state.otpRequired = action.payload.requiresOTP;
         state.otpEmail = action.payload.email || "";
         state.otpPurpose = action.payload.purpose || "";
+        state.demoOtp = action.payload.demoOtp || "";
+        state.message = action.payload.demoOtp
+          ? action.payload.message || ""
+          : "";
         state.isSuccess = true;
       })
       .addCase(loginUser.rejected, (state, action) => {
@@ -149,6 +157,10 @@ const authSlice = createSlice({
         state.otpRequired = action.payload.requiresOTP;
         state.otpEmail = action.payload.email || "";
         state.otpPurpose = action.payload.purpose || "";
+        state.demoOtp = action.payload.demoOtp || "";
+        state.message = action.payload.demoOtp
+          ? action.payload.message || ""
+          : "";
         state.isSuccess = true;
       })
       .addCase(registerUser.rejected, (state, action) => {
@@ -172,6 +184,7 @@ const authSlice = createSlice({
         state.otpRequired = false;
         state.otpEmail = "";
         state.otpPurpose = "";
+        state.demoOtp = "";
       })
       .addCase(verifyOTP.rejected, (state, action) => {
         state.isLoading = false;
@@ -185,9 +198,12 @@ const authSlice = createSlice({
         state.isError = false;
         state.message = "";
       })
-      .addCase(resendOTP.fulfilled, (state) => {
+      .addCase(resendOTP.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.message = "A new verification code has been sent.";
+        state.demoOtp = action.payload.demoOtp || "";
+        state.message =
+          action.payload.message ||
+          "A new verification code has been sent.";
       })
       .addCase(resendOTP.rejected, (state, action) => {
         state.isLoading = false;
@@ -217,6 +233,7 @@ const authSlice = createSlice({
         state.otpRequired = false;
         state.otpEmail = "";
         state.otpPurpose = "";
+        state.demoOtp = "";
       });
   },
 });

@@ -10,6 +10,30 @@ const {
   ensureCsrfToken,
 } = require("../utils/authCookies");
 
+// Demo fallback: Resend's onboarding@resend.dev sender can only
+// deliver to the Resend account owner until a domain is verified,
+// so OTP email to any other address fails. While that sender (or
+// DEMO_MODE=true) is in use, a failed delivery returns the OTP in
+// the API response as `demoOtp` so portfolio testers can still
+// register/log in. This only applies to register/login, where the
+// caller has just proved the account password — never to
+// password_reset, where knowing an email alone must not be enough.
+// With a verified sending domain the email succeeds and no OTP is
+// ever returned.
+const demoOtpFallbackEnabled = () =>
+  process.env.DEMO_MODE === "true" ||
+  !process.env.EMAIL_FROM ||
+  process.env.EMAIL_FROM === "onboarding@resend.dev";
+
+const otpResponseFields = (otpResult) =>
+  otpResult.demoOtp
+    ? {
+        demoOtp: otpResult.demoOtp,
+        message:
+          "Demo mode: email delivery is limited, so your verification code is shown on screen.",
+      }
+    : { message: "Verification code sent to your email." };
+
 const generateAndSendOTP = async (userId, email, purpose) => {
   // Prevent repeated OTP requests within 60 seconds
   const recentOTP = await pool.query(
@@ -52,6 +76,17 @@ const generateAndSendOTP = async (userId, email, purpose) => {
   try {
     await sendOTPEmail(email, otp, purpose);
   } catch (error) {
+    if (
+      demoOtpFallbackEnabled() &&
+      (purpose === "register" || purpose === "login")
+    ) {
+      console.error(
+        "OTP email delivery failed, demo OTP returned instead:",
+        error.message
+      );
+      return { limited: false, emailDelivered: false, demoOtp: otp };
+    }
+
     await pool.query(
       `UPDATE email_otps
        SET consumed_at = NOW()
@@ -64,7 +99,7 @@ const generateAndSendOTP = async (userId, email, purpose) => {
     throw error;
   }
 
-  return { limited: false };
+  return { limited: false, emailDelivered: true };
 };
 
 // Generate JWT only after successful OTP verification.
@@ -146,32 +181,54 @@ const register = async (req, res) => {
     const normalizedEmail = email.toLowerCase().trim();
 
     const existingUser = await pool.query(
-      "SELECT id FROM users WHERE email = $1",
+      "SELECT id, role, is_email_verified FROM users WHERE email = $1",
       [normalizedEmail]
     );
 
-    if (existingUser.rows.length > 0) {
+    if (
+      existingUser.rows.length > 0 &&
+      (existingUser.rows[0].is_email_verified ||
+        existingUser.rows[0].role !== "student")
+    ) {
       return res.status(409).json({
         success: false,
-        message: "An account with this email already exists.",
+        message:
+          "An account with this email already exists. Please sign in instead.",
       });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Public registration always creates a student account.
-    const result = await pool.query(
-      `INSERT INTO users
-        (full_name, email, password_hash, role, phone, is_email_verified)
-       VALUES ($1, $2, $3, 'student', $4, FALSE)
-       RETURNING id, full_name, email, role`,
-      [
-        full_name.trim(),
-        normalizedEmail,
-        passwordHash,
-        phone || null,
-      ]
-    );
+    // Public registration always creates a student account. An
+    // unverified student left over from an earlier failed attempt
+    // (e.g. OTP email could not be delivered) can register again:
+    // their details/password are refreshed and a new OTP is issued.
+    const result =
+      existingUser.rows.length > 0
+        ? await pool.query(
+            `UPDATE users
+             SET full_name = $1, password_hash = $2, phone = $3
+             WHERE id = $4
+             RETURNING id, full_name, email, role`,
+            [
+              full_name.trim(),
+              passwordHash,
+              phone || null,
+              existingUser.rows[0].id,
+            ]
+          )
+        : await pool.query(
+            `INSERT INTO users
+              (full_name, email, password_hash, role, phone, is_email_verified)
+             VALUES ($1, $2, $3, 'student', $4, FALSE)
+             RETURNING id, full_name, email, role`,
+            [
+              full_name.trim(),
+              normalizedEmail,
+              passwordHash,
+              phone || null,
+            ]
+          );
 
     const user = result.rows[0];
 
@@ -192,7 +249,7 @@ const register = async (req, res) => {
       success: true,
       requiresOTP: true,
       purpose: "register",
-      message: "Verification code sent to your email.",
+      ...otpResponseFields(otpResult),
       email: user.email,
     });
   } catch (error) {
@@ -200,7 +257,8 @@ const register = async (req, res) => {
 
     res.status(500).json({
       success: false,
-      message: "Registration failed. Please try again.",
+      message:
+        "We could not create your account right now. Please wait a minute and try again.",
     });
   }
 };
@@ -274,7 +332,7 @@ const login = async (req, res) => {
       success: true,
       requiresOTP: true,
       purpose,
-      message: "Verification code sent to your email.",
+      ...otpResponseFields(otpResult),
       email: user.email,
     });
   } catch (error) {
@@ -551,7 +609,7 @@ const resendOTP = async (req, res) => {
 
     return res.json({
       success: true,
-      message: "A new verification code has been sent.",
+      ...otpResponseFields(otpResult),
     });
   } catch (error) {
     console.error("Resend OTP error:", error.message);

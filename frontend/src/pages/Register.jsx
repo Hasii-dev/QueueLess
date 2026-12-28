@@ -33,6 +33,7 @@ function Register() {
     otpRequired,
     otpEmail,
     otpPurpose,
+    demoOtp,
   } = useSelector((state) => state.auth);
 
   useEffect(() => {
@@ -46,6 +47,12 @@ function Register() {
       dispatch(resetAuth());
     };
   }, [user, navigate, dispatch]);
+
+  // Demo fallback: backend returned the code because email
+  // delivery is limited — pre-fill it for the tester.
+  useEffect(() => {
+    if (demoOtp) setOtp(demoOtp);
+  }, [demoOtp]);
 
   const handleChange = (e) => {
     setFormData({
@@ -100,7 +107,7 @@ function Register() {
         title="Verify your email"
         description={
           <>
-            Enter the 6-digit code we sent to <strong>{otpEmail}</strong>.
+            {demoOtp ? "Enter the demo code shown below for " : "Enter the 6-digit code we sent to "}<strong>{otpEmail}</strong>.
           </>
         }
       >
@@ -111,6 +118,7 @@ function Register() {
           isLoading={isLoading}
           isError={isError}
           message={message}
+          demoOtp={demoOtp}
           onSubmit={handleOTPSubmit}
           onResend={handleResendOTP}
           onBack={handleBackToLogin}
