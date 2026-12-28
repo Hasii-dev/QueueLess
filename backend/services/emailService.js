@@ -54,6 +54,25 @@ class EmailError extends Error {
   }
 }
 
+// Read an env var defensively: hosts/dashboards (Railway, Render, .env
+// files) often store pasted values with surrounding whitespace, newlines,
+// or wrapping single/double quotes. Google rejects a refresh token or
+// client secret carrying any of those with "invalid_grant", so strip
+// them here. Internal spaces are preserved (App Password handling below
+// removes its own). Returns "" when unset/blank so callers can treat
+// whitespace-only values as not configured.
+const env = (name) => {
+  let value = String(process.env[name] ?? "").trim();
+  while (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+};
+
 const buildMessage = (otp, purpose) => {
   const subject =
     purpose === "register"
@@ -83,7 +102,7 @@ const buildMessage = (otp, purpose) => {
 // A usable EMAIL_FROM for MailerSend/SendGrid/Mailjet/Brevo/Resend: set, and not Resend's
 // owner-only onboarding sender.
 const verifiedSender = () => {
-  const from = (process.env.EMAIL_FROM || "").trim();
+  const from = env("EMAIL_FROM");
   if (!from || from === "onboarding@resend.dev") return null;
   return from;
 };
@@ -104,23 +123,35 @@ const getGmailAccessToken = async () => {
     return cachedGmailAccessToken;
   }
 
+  // Refresh-token grant: exactly these four form fields. No
+  // redirect_uri (that belongs to the authorization-code grant and
+  // Google rejects the refresh grant if it does not match).
+  const body = new URLSearchParams({
+    client_id: env("GMAIL_CLIENT_ID"),
+    client_secret: env("GMAIL_CLIENT_SECRET"),
+    refresh_token: env("GMAIL_REFRESH_TOKEN"),
+    grant_type: "refresh_token",
+  }).toString();
+
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: process.env.GMAIL_CLIENT_ID,
-      client_secret: process.env.GMAIL_CLIENT_SECRET,
-      refresh_token: process.env.GMAIL_REFRESH_TOKEN,
-      grant_type: "refresh_token",
-    }),
+    body,
+    signal: AbortSignal.timeout(10_000),
   });
 
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.access_token) {
-    // Never include provider detail verbatim: it could echo credentials.
+    // error + error_description are Google's generic codes (e.g.
+    // invalid_grant / "Token has been expired or revoked."); they never
+    // echo the submitted credentials, and they are what distinguishes
+    // a revoked/expired refresh token from a client mismatch.
+    const detail = [data?.error, data?.error_description]
+      .filter(Boolean)
+      .join(": ");
     throw new EmailError(
       `Gmail API token request failed (${response.status})` +
-        (data?.error ? `: ${String(data.error).slice(0, 100)}` : ""),
+        (detail ? `: ${String(detail).slice(0, 200)}` : ""),
       "EMAIL_DELIVERY_FAILED"
     );
   }
@@ -137,7 +168,7 @@ const sendViaGmailApi = async (email, otp, purpose) => {
     "GMAIL_CLIENT_SECRET",
     "GMAIL_REFRESH_TOKEN",
     "GMAIL_USER",
-  ].filter((name) => !process.env[name]);
+  ].filter((name) => !env(name));
   if (missing.length) {
     throw new EmailError(
       "Gmail API is partially configured. Set " +
@@ -151,7 +182,7 @@ const sendViaGmailApi = async (email, otp, purpose) => {
   const accessToken = await getGmailAccessToken();
   const boundary = "queueless_boundary";
   const message = [
-    `From: QueueLess <${headerSafe(process.env.GMAIL_USER)}>`,
+    `From: QueueLess <${headerSafe(env("GMAIL_USER"))}>`,
     `To: ${headerSafe(email)}`,
     `Subject: ${headerSafe(subject)}`,
     "MIME-Version: 1.0",
@@ -183,6 +214,7 @@ const sendViaGmailApi = async (email, otp, purpose) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ raw }),
+      signal: AbortSignal.timeout(10_000),
     }
   );
 
@@ -218,7 +250,7 @@ const sendViaMailerSend = async (email, otp, purpose) => {
   const response = await fetch("https://api.mailersend.com/v1/email", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.MAILERSEND_API_KEY}`,
+      Authorization: `Bearer ${env("MAILERSEND_API_KEY")}`,
       "Content-Type": "application/json",
       Accept: "application/json",
     },
@@ -255,7 +287,7 @@ const sendViaSendGrid = async (email, otp, purpose) => {
   const response = await fetch("https://api.sendgrid.com/v3/mail/send", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.SENDGRID_API_KEY}`,
+      Authorization: `Bearer ${env("SENDGRID_API_KEY")}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -288,7 +320,7 @@ const sendViaMailjet = async (email, otp, purpose) => {
       "EMAIL_NOT_CONFIGURED"
     );
   }
-  if (!process.env.MAILJET_API_KEY || !process.env.MAILJET_SECRET_KEY) {
+  if (!env("MAILJET_API_KEY") || !env("MAILJET_SECRET_KEY")) {
     throw new EmailError(
       "Mailjet is partially configured. Set both MAILJET_API_KEY and " +
         "MAILJET_SECRET_KEY (Account Settings -> API Key Management).",
@@ -297,7 +329,7 @@ const sendViaMailjet = async (email, otp, purpose) => {
   }
 
   const auth = Buffer.from(
-    `${process.env.MAILJET_API_KEY}:${process.env.MAILJET_SECRET_KEY}`
+    `${env("MAILJET_API_KEY")}:${env("MAILJET_SECRET_KEY")}`
   ).toString("base64");
 
   const response = await fetch("https://api.mailjet.com/v3.1/send", {
@@ -344,7 +376,7 @@ const sendViaBrevo = async (email, otp, purpose) => {
   const response = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: {
-      "api-key": process.env.BREVO_API_KEY,
+      "api-key": env("BREVO_API_KEY"),
       "Content-Type": "application/json",
       Accept: "application/json",
     },
@@ -372,15 +404,20 @@ const sendViaGmail = async (email, otp, purpose) => {
   const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
-      user: process.env.EMAIL_USER,
+      user: env("EMAIL_USER"),
       // Google shows App Passwords with spaces; strip them.
-      pass: (process.env.EMAIL_APP_PASSWORD || "").replace(/\s+/g, ""),
+      pass: env("EMAIL_APP_PASSWORD").replace(/\s+/g, ""),
     },
+    // Fail fast: hosts that block outbound SMTP (Railway) otherwise
+    // hang the OTP request until the platform timeout.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 
   try {
     await transporter.sendMail({
-      from: `"QueueLess" <${process.env.EMAIL_USER}>`,
+      from: `"QueueLess" <${env("EMAIL_USER")}>`,
       to: email,
       subject,
       text,
@@ -396,12 +433,12 @@ const sendViaGmail = async (email, otp, purpose) => {
 
 const sendViaResend = async (email, otp, purpose) => {
   const { subject, text, html } = buildMessage(otp, purpose);
-  const from = process.env.EMAIL_FROM || "onboarding@resend.dev";
+  const from = env("EMAIL_FROM") || "onboarding@resend.dev";
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      Authorization: `Bearer ${env("RESEND_API_KEY")}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -423,30 +460,34 @@ const sendViaResend = async (email, otp, purpose) => {
 };
 
 const sendOTPEmail = async (email, otp, purpose) => {
+  // Fail fast: exactly one provider is tried. In particular, when the
+  // Gmail API is configured, its failure (e.g. invalid_grant) surfaces
+  // immediately instead of falling through to Gmail SMTP, whose
+  // blocked-port timeout would delay the OTP response by minutes.
   if (
-    process.env.GMAIL_CLIENT_ID ||
-    process.env.GMAIL_CLIENT_SECRET ||
-    process.env.GMAIL_REFRESH_TOKEN ||
-    process.env.GMAIL_USER
+    env("GMAIL_CLIENT_ID") ||
+    env("GMAIL_CLIENT_SECRET") ||
+    env("GMAIL_REFRESH_TOKEN") ||
+    env("GMAIL_USER")
   ) {
     return sendViaGmailApi(email, otp, purpose);
   }
-  if (process.env.MAILERSEND_API_KEY) {
+  if (env("MAILERSEND_API_KEY")) {
     return sendViaMailerSend(email, otp, purpose);
   }
-  if (process.env.SENDGRID_API_KEY) {
+  if (env("SENDGRID_API_KEY")) {
     return sendViaSendGrid(email, otp, purpose);
   }
-  if (process.env.MAILJET_API_KEY || process.env.MAILJET_SECRET_KEY) {
+  if (env("MAILJET_API_KEY") || env("MAILJET_SECRET_KEY")) {
     return sendViaMailjet(email, otp, purpose);
   }
-  if (process.env.BREVO_API_KEY) {
+  if (env("BREVO_API_KEY")) {
     return sendViaBrevo(email, otp, purpose);
   }
-  if (process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD) {
+  if (env("EMAIL_USER") && env("EMAIL_APP_PASSWORD")) {
     return sendViaGmail(email, otp, purpose);
   }
-  if (process.env.RESEND_API_KEY) {
+  if (env("RESEND_API_KEY")) {
     return sendViaResend(email, otp, purpose);
   }
   throw new EmailError(
