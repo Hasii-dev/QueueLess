@@ -50,7 +50,7 @@ called — no more standing outside the office guessing.
 | Frontend | React 19, Vite, Redux Toolkit, React Router, Axios, Socket.IO client, Lucide icons |
 | Backend  | Node.js, Express 5, Socket.IO, JWT, bcryptjs, express-rate-limit |
 | Database | PostgreSQL (raw parameterized SQL, transactions + row locking for token issuing) |
-| Email    | MailerSend API (free, verified sender) or SendGrid API or Mailjet API or Brevo API or Gmail App Password or Resend (verified domain) for OTP delivery |
+| Email    | Gmail API over HTTPS (OAuth2 refresh token; no SMTP, works where SMTP is blocked) or MailerSend/SendGrid/Mailjet/Brevo API or Gmail App Password or Resend (verified domain) for OTP delivery |
 | Tests    | Node built-in test runner (backend controllers + auth middleware) |
 
 ## Screenshots
@@ -76,7 +76,12 @@ yourself.
 
 > Note: register/login always require an email OTP, and the code
 > is only ever sent by email — never shown on screen. To email
-> every user without owning a domain, use MailerSend's free plan:
+> every user without owning a domain, use the Gmail API over HTTPS:
+enable the Gmail API in Google Cloud, create OAuth2 credentials,
+obtain a refresh token with the `gmail.send` scope, then set
+`GMAIL_CLIENT_ID` + `GMAIL_CLIENT_SECRET` + `GMAIL_REFRESH_TOKEN` +
+`GMAIL_USER` on the backend (no SMTP, so it works on Railway).
+Alternatively use MailerSend's free plan:
 > verify a sender in MailerSend, then set
 > `MAILERSEND_API_KEY` + `EMAIL_FROM` (that exact address) on the
 > backend. Mailjet (`MAILJET_API_KEY` + `MAILJET_SECRET_KEY` +
@@ -154,7 +159,7 @@ QueueLess/
 │   ├── database/       schema.sql + idempotent seed.js
 │   ├── middleware/     JWT auth + role authorization
 │   ├── routes/         /api/auth, /api/appointments, /api/staff, /api/admin
-│   ├── services/       Email (MailerSend/SendGrid/Mailjet/Brevo/Gmail/Resend) + Socket.IO emitter
+│   ├── services/       Email (Gmail API/MailerSend/SendGrid/Mailjet/Brevo/Gmail SMTP/Resend) + Socket.IO emitter
 │   └── tests/          Node test runner suites
 ├── frontend/           React + Vite SPA
 │   └── src/            Pages, dashboards, components, Redux store

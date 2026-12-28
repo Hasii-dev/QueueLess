@@ -3,18 +3,24 @@ const nodemailer = require("nodemailer");
 // OTP email delivery. The code is ALWAYS emailed to the user; it is
 // never returned in an API response. Providers, in priority order:
 //
-// 1. MailerSend HTTPS API (MAILERSEND_API_KEY + EMAIL_FROM). Free
+// 1. Gmail API over HTTPS with OAuth2 refresh token
+//    (GMAIL_CLIENT_ID + GMAIL_CLIENT_SECRET + GMAIL_REFRESH_TOKEN +
+//    GMAIL_USER). No SMTP sockets, so it works on hosts that block
+//    outbound SMTP (e.g. Railway). Sends to everyone from GMAIL_USER.
+//    Create OAuth credentials in Google Cloud Console, enable the
+//    Gmail API, and obtain a refresh token with the gmail.send scope.
+// 2. MailerSend HTTPS API (MAILERSEND_API_KEY + EMAIL_FROM). Free
 //    plan: verify a sender/domain in MailerSend, set EMAIL_FROM to
 //    that exact address, create an API token (Integrations -> API
 //    tokens), and OTPs can be sent to everyone.
-// 2. SendGrid HTTPS API (SENDGRID_API_KEY + EMAIL_FROM). Free plan,
+// 3. SendGrid HTTPS API (SENDGRID_API_KEY + EMAIL_FROM). Free plan,
 //    no domain needed: verify ONE Single Sender email address in
 //    SendGrid (Settings -> Sender Authentication -> Verify a Single
 //    Sender -> click the confirmation link in that inbox), set
 //    EMAIL_FROM to that exact address, create an API key with Mail
 //    Send permission (Settings -> API Keys), and OTPs can be sent
 //    to everyone.
-// 3. Mailjet HTTPS API (MAILJET_API_KEY + MAILJET_SECRET_KEY +
+// 4. Mailjet HTTPS API (MAILJET_API_KEY + MAILJET_SECRET_KEY +
 //    EMAIL_FROM). Free plan, no domain needed: add and validate ONE
 //    sender email address in Mailjet (Account Settings -> Sender
 //    addresses & domains -> Add a sender address -> click the
@@ -22,19 +28,19 @@ const nodemailer = require("nodemailer");
 //    address, and OTPs can be sent to everyone (200 emails/day free).
 //    The API key and secret key are under Account Settings -> API
 //    Key Management (primary account).
-// 4. Brevo HTTPS API (BREVO_API_KEY + EMAIL_FROM). Free plan, no
+// 5. Brevo HTTPS API (BREVO_API_KEY + EMAIL_FROM). Free plan, no
 //    domain needed: verify ONE sender email address in Brevo
 //    (Settings -> Senders -> Add a sender -> click the confirmation
 //    link in that inbox), set EMAIL_FROM to that exact address, and
 //    OTPs can be sent to everyone (300 emails/day free).
-// 5. Gmail SMTP (EMAIL_USER + EMAIL_APP_PASSWORD). Requires a Google
+// 6. Gmail SMTP (EMAIL_USER + EMAIL_APP_PASSWORD). Requires a Google
 //    App Password (2-Step Verification on, then myaccount.google.com
 //    -> App passwords). Sends to everyone from your Gmail address.
-// 6. Resend HTTPS API (RESEND_API_KEY + EMAIL_FROM). Only delivers
+// 7. Resend HTTPS API (RESEND_API_KEY + EMAIL_FROM). Only delivers
 //    to everyone when EMAIL_FROM is on a domain verified in Resend.
 //    The onboarding@resend.dev sender can ONLY email the Resend
 //    account owner, so it is kept last as an owner-only fallback
-//    until MailerSend/SendGrid/Mailjet/Brevo/Gmail is configured.
+//    until Gmail API/MailerSend/SendGrid/Mailjet/Brevo/Gmail SMTP is configured.
 //
 // If no provider can deliver, sendOTPEmail throws an error with
 // code "EMAIL_DELIVERY_FAILED" / "EMAIL_NOT_CONFIGURED" and the
@@ -80,6 +86,121 @@ const verifiedSender = () => {
   const from = (process.env.EMAIL_FROM || "").trim();
   if (!from || from === "onboarding@resend.dev") return null;
   return from;
+};
+
+
+// --- Gmail API (HTTPS OAuth2, no SMTP) ---
+let cachedGmailAccessToken = null;
+let cachedGmailAccessTokenExpiresAt = 0;
+
+const headerSafe = (value) =>
+  String(value ?? "").replace(/[\r\n]+/g, " ").trim();
+
+const getGmailAccessToken = async () => {
+  if (
+    cachedGmailAccessToken &&
+    Date.now() < cachedGmailAccessTokenExpiresAt - 60_000
+  ) {
+    return cachedGmailAccessToken;
+  }
+
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: process.env.GMAIL_CLIENT_ID,
+      client_secret: process.env.GMAIL_CLIENT_SECRET,
+      refresh_token: process.env.GMAIL_REFRESH_TOKEN,
+      grant_type: "refresh_token",
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.access_token) {
+    // Never include provider detail verbatim: it could echo credentials.
+    throw new EmailError(
+      `Gmail API token request failed (${response.status})` +
+        (data?.error ? `: ${String(data.error).slice(0, 100)}` : ""),
+      "EMAIL_DELIVERY_FAILED"
+    );
+  }
+
+  cachedGmailAccessToken = data.access_token;
+  cachedGmailAccessTokenExpiresAt =
+    Date.now() + (data.expires_in || 3600) * 1000;
+  return cachedGmailAccessToken;
+};
+
+const sendViaGmailApi = async (email, otp, purpose) => {
+  const missing = [
+    "GMAIL_CLIENT_ID",
+    "GMAIL_CLIENT_SECRET",
+    "GMAIL_REFRESH_TOKEN",
+    "GMAIL_USER",
+  ].filter((name) => !process.env[name]);
+  if (missing.length) {
+    throw new EmailError(
+      "Gmail API is partially configured. Set " +
+        missing.join(", ") +
+        " (Google Cloud OAuth2 credentials with the gmail.send scope).",
+      "EMAIL_NOT_CONFIGURED"
+    );
+  }
+
+  const { subject, text, html } = buildMessage(otp, purpose);
+  const accessToken = await getGmailAccessToken();
+  const boundary = "queueless_boundary";
+  const message = [
+    `From: QueueLess <${headerSafe(process.env.GMAIL_USER)}>`,
+    `To: ${headerSafe(email)}`,
+    `Subject: ${headerSafe(subject)}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    "",
+    text,
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    "",
+    html,
+    `--${boundary}--`,
+  ].join("\r\n");
+
+  const raw = Buffer.from(message, "utf8")
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+  const response = await fetch(
+    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ raw }),
+    }
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const reason =
+      data?.error?.status || data?.error?.errors?.[0]?.reason || "";
+    // Invalidate cached token on auth failure so next attempt refreshes.
+    if (response.status === 401) {
+      cachedGmailAccessToken = null;
+      cachedGmailAccessTokenExpiresAt = 0;
+    }
+    throw new EmailError(
+      `Gmail API email failed (${response.status})` +
+        (reason ? `: ${String(reason).slice(0, 100)}` : ""),
+      "EMAIL_DELIVERY_FAILED"
+    );
+  }
 };
 
 const sendViaMailerSend = async (email, otp, purpose) => {
@@ -302,6 +423,14 @@ const sendViaResend = async (email, otp, purpose) => {
 };
 
 const sendOTPEmail = async (email, otp, purpose) => {
+  if (
+    process.env.GMAIL_CLIENT_ID ||
+    process.env.GMAIL_CLIENT_SECRET ||
+    process.env.GMAIL_REFRESH_TOKEN ||
+    process.env.GMAIL_USER
+  ) {
+    return sendViaGmailApi(email, otp, purpose);
+  }
   if (process.env.MAILERSEND_API_KEY) {
     return sendViaMailerSend(email, otp, purpose);
   }
@@ -321,7 +450,9 @@ const sendOTPEmail = async (email, otp, purpose) => {
     return sendViaResend(email, otp, purpose);
   }
   throw new EmailError(
-    "Email sending is not configured. Set MAILERSEND_API_KEY + " +
+    "Email sending is not configured. Set GMAIL_CLIENT_ID + " +
+      "GMAIL_CLIENT_SECRET + GMAIL_REFRESH_TOKEN + GMAIL_USER " +
+      "(Gmail API over HTTPS), or MAILERSEND_API_KEY + " +
       "EMAIL_FROM (verified MailerSend sender), or SENDGRID_API_KEY + " +
       "EMAIL_FROM (verified SendGrid Single Sender), or MAILJET_API_KEY + " +
       "MAILJET_SECRET_KEY + EMAIL_FROM (validated Mailjet sender), or " +
