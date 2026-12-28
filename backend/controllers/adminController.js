@@ -40,7 +40,7 @@ if (!Number.isInteger(userId) || userId <= 0) {
     message: "Invalid user ID.",
   });
 }
-    const { role } = req.body;
+    const { role } = req.body || {};
 
     const allowedRoles = ["student", "staff", "admin"];
 
@@ -263,7 +263,7 @@ const getAllAppointments = async (req, res) => {
 // 6. Update appointment status safely
 const updateAppointmentStatus = async (req, res) => {
   const { appointment_id } = req.params;
-  const { status } = req.body;
+  const { status } = req.body || {};
 
   const allowedStatuses = [
     "booked",
@@ -454,7 +454,7 @@ const updateAppointmentStatus = async (req, res) => {
 const assignStaffDepartment = async (req, res) => {
   try {
     const { user_id } = req.params;
-    const { department_id } = req.body;
+    const { department_id } = req.body || {};
     if (department_id === undefined) {
   return res.status(400).json({
     success: false,

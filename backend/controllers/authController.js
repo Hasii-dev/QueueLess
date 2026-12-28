@@ -67,7 +67,7 @@ const createAuthResponse = (res, user) => {
   const token = jwt.sign(
     { id: user.id, role: user.role },
     process.env.JWT_SECRET,
-    { expiresIn: "1d" }
+    { expiresIn: "1d", algorithm: "HS256" }
   );
 
   return res.json({
@@ -86,9 +86,22 @@ const createAuthResponse = (res, user) => {
 // Student registration
 const register = async (req, res) => {
   try {
-    const { full_name, email, password, phone } = req.body;
+    const { full_name, email, password, phone } = req.body || {};
 
-    if (!full_name || !email || !password) {
+    if (
+      typeof full_name !== "string" ||
+      !full_name.trim() ||
+      full_name.trim().length > 100 ||
+      typeof email !== "string" ||
+      !email.trim() ||
+      email.length > 254 ||
+      typeof password !== "string" ||
+      !password ||
+      password.length > 128 ||
+      (phone !== undefined &&
+        phone !== null &&
+        (typeof phone !== "string" || phone.length > 20))
+    ) {
       return res.status(400).json({
         success: false,
         message: "Name, email and password are required.",
@@ -167,9 +180,16 @@ const register = async (req, res) => {
 // User login: password first, email OTP second
 const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      email.length > 254 ||
+      typeof password !== "string" ||
+      !password ||
+      password.length > 128
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email and password are required.",
@@ -246,9 +266,15 @@ const verifyOTP = async (req, res) => {
   let transactionStarted = false;
 
   try {
-    const { email, otp, purpose } = req.body;
+    const { email, otp, purpose } = req.body || {};
 
-    if (!email || !otp || !purpose) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      email.length > 254 ||
+      (typeof otp !== "string" && typeof otp !== "number") ||
+      !purpose
+    ) {
       return res.status(400).json({
         success: false,
         message: "Email, OTP and purpose are required.",
@@ -425,7 +451,7 @@ const verifyOTP = async (req, res) => {
 // Resend OTP with password verification
 const resendOTP = async (req, res) => {
   try {
-    const { email, password, purpose } = req.body;
+    const { email, password, purpose } = req.body || {};
 
     if (
   !email ||

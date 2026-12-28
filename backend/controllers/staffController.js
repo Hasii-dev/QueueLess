@@ -3,6 +3,10 @@ const pool = require("../config/db");
 const {
   emitStudentQueueUpdate,
 } = require("../services/socketService");
+const {
+  getQueueDate,
+  getTodayQueueDate,
+} = require("../utils/queueDate");
 
 // Check which department the logged-in user is allowed to manage
 const getAuthorizedDepartment = async (req, requestedDepartmentId = null) => {
@@ -170,20 +174,22 @@ const approveAppointment = async (req, res) => {
       });
     }
 
-    const queueDate = new Date(appointment.appointment_time)
-      .toISOString()
-      .slice(0, 10);
+    // Local (Asia/Karachi) calendar date, not UTC.
+    const queueDate = getQueueDate(appointment.appointment_time);
 
+    // Lock per department + day so each department runs its own
+    // token sequence starting at 1.
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtext($1))",
-      [queueDate]
+      [`${queueDate}:${appointment.department_id}`]
     );
 
     const tokenResult = await client.query(
       `SELECT COALESCE(MAX(token_number), 0) + 1 AS next_token
        FROM queue_tokens
-       WHERE queue_date = $1`,
-      [queueDate]
+       WHERE queue_date = $1
+       AND department_id = $2`,
+      [queueDate, appointment.department_id]
     );
 
     const tokenNumber = Number(tokenResult.rows[0].next_token);
@@ -198,10 +204,10 @@ const approveAppointment = async (req, res) => {
 
     const queueResult = await client.query(
       `INSERT INTO queue_tokens
-       (appointment_id, token_number, queue_date, status)
-       VALUES ($1, $2, $3, 'waiting')
+       (appointment_id, department_id, token_number, queue_date, status)
+       VALUES ($1, $2, $3, $4, 'waiting')
        RETURNING id, token_number, queue_date, status`,
-      [appointment.id, tokenNumber, queueDate]
+      [appointment.id, appointment.department_id, tokenNumber, queueDate]
     );
 
     await client.query("COMMIT");
@@ -393,8 +399,8 @@ const getStaffDashboard = async (req, res) => {
        FROM queue_tokens q
        JOIN appointments a ON q.appointment_id = a.id
        WHERE a.department_id = $1
-       AND q.queue_date = CURRENT_DATE`,
-      [access.departmentId]
+       AND q.queue_date = $2::date`,
+      [access.departmentId, getTodayQueueDate()]
     );
 
     res.json({
@@ -471,7 +477,7 @@ const callNextStudent = async (req, res) => {
   let client;
 
   try {
-    const { department_id } = req.body;
+    const { department_id } = req.body || {};
 
     const access = await getAuthorizedDepartment(
       req,
@@ -488,6 +494,8 @@ const callNextStudent = async (req, res) => {
     client = await pool.connect();
     await client.query("BEGIN");
 
+    // Only today's queue (local date) — stale waiting tokens from
+    // previous days must not be called first.
     const nextStudent = await client.query(
       `SELECT
           q.id,
@@ -497,12 +505,13 @@ const callNextStudent = async (req, res) => {
        FROM queue_tokens q
        JOIN appointments a ON q.appointment_id = a.id
        WHERE a.department_id = $1
+       AND q.queue_date = $2::date
        AND q.status = 'waiting'
        AND a.status = 'booked'
-       ORDER BY q.queue_date ASC, q.token_number ASC
+       ORDER BY q.token_number ASC
        LIMIT 1
        FOR UPDATE OF q SKIP LOCKED`,
-      [access.departmentId]
+      [access.departmentId, getTodayQueueDate()]
     );
 
     if (nextStudent.rows.length === 0) {
@@ -564,7 +573,7 @@ const updateQueueStatus = async (req, res) => {
 
   try {
     const { queue_id } = req.params;
-    const { status } = req.body;
+    const { status } = req.body || {};
 
     if (!["served", "skipped"].includes(status)) {
       return res.status(400).json({
@@ -647,6 +656,14 @@ const updateQueueStatus = async (req, res) => {
       );
     }
 
+    if (status === "skipped") {
+      // Keep the appointment in sync instead of leaving it 'booked'.
+      await client.query(
+        "UPDATE appointments SET status = 'no_show' WHERE id = $1",
+        [queue.appointment_id]
+      );
+    }
+
     await client.query("COMMIT");
 
     emitStudentQueueUpdate(queue.student_id, {
@@ -711,9 +728,9 @@ const getTodayQueue = async (req, res) => {
        JOIN users u ON a.student_id = u.id
        JOIN departments d ON a.department_id = d.id
        WHERE a.department_id = $1
-       AND q.queue_date = CURRENT_DATE
+       AND q.queue_date = $2::date
        ORDER BY q.token_number ASC`,
-      [access.departmentId]
+      [access.departmentId, getTodayQueueDate()]
     );
 
     res.json({

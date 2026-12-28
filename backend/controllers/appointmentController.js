@@ -24,7 +24,7 @@ const getDepartments = async (req, res) => {
 
 // Submit an appointment request
 const bookAppointment = async (req, res) => {
-  const { department_id, appointment_time, purpose } = req.body;
+  const { department_id, appointment_time, purpose } = req.body || {};
   const student_id = req.user.id;
 
   if (!department_id || !appointment_time || !purpose) {
@@ -83,6 +83,35 @@ if (typeof purpose !== "string" || !purpose.trim() || purpose.trim().length > 50
       return res.status(404).json({
         success: false,
         message: "Department not found.",
+      });
+    }
+
+    // Serialize bookings for this student + department so two
+    // simultaneous requests cannot both pass the duplicate check.
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext($1))",
+      [`booking:${student_id}:${departmentId}`]
+    );
+
+    // Duplicate guard: same student, department and time already
+    // pending or booked.
+    const duplicate = await client.query(
+      `SELECT id FROM appointments
+       WHERE student_id = $1
+       AND department_id = $2
+       AND appointment_time = $3
+       AND status IN ('pending', 'booked')
+       LIMIT 1`,
+      [student_id, departmentId, date]
+    );
+
+    if (duplicate.rows.length > 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(409).json({
+        success: false,
+        message:
+          "You already have a pending or booked appointment for this department at this time.",
       });
     }
 

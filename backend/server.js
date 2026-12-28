@@ -30,10 +30,34 @@ const {
 
 const app = express();
 
-// Global middleware
+// Behind Render/Railway/Vercel proxies, trust one proxy hop so
+// rate limiting sees the real client IP instead of a shared
+// proxy IP bucket.
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
 // Global middleware
 const frontendOrigin =
   process.env.FRONTEND_URL || "http://localhost:5173";
+
+// Security headers (Helmet-equivalent for this JSON API, no extra
+// dependency): deny framing, no MIME sniffing, strict referrer,
+// HSTS, and a CSP that allows nothing to load from API responses.
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader(
+    "Strict-Transport-Security",
+    "max-age=31536000; includeSubDomains"
+  );
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'none'; frame-ancestors 'none'"
+  );
+  res.setHeader("Cross-Origin-Resource-Policy", "same-site");
+  next();
+});
 
 app.use(
   cors({
@@ -41,7 +65,7 @@ app.use(
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 // Create HTTP server
 const server = http.createServer(app);
@@ -63,7 +87,9 @@ io.use(async (socket, next) => {
       return next(new Error("Authentication required."));
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
 
 const result = await pool.query(
   `SELECT id, role, department_id

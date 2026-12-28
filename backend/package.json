@@ -1,9 +1,10 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "QueueLess university queue management API (Express, PostgreSQL, Socket.IO)",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "test": "node --test"
   },
   "keywords": [],

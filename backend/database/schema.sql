@@ -47,10 +47,25 @@ CREATE TABLE IF NOT EXISTS appointments (
 );
 
 -- 4. Queue Tokens
+-- Token numbers run per department per day (each office starts at 1),
+-- so uniqueness is (department_id, queue_date, token_number).
+-- Existing databases: run this migration once before deploying the
+-- per-department token code:
+--   ALTER TABLE queue_tokens ADD COLUMN IF NOT EXISTS department_id
+--       INTEGER REFERENCES departments(id);
+--   UPDATE queue_tokens q SET department_id = a.department_id
+--       FROM appointments a WHERE a.id = q.appointment_id;
+--   ALTER TABLE queue_tokens
+--       DROP CONSTRAINT IF EXISTS queue_tokens_token_number_queue_date_key;
+--   ALTER TABLE queue_tokens ADD CONSTRAINT
+--       queue_tokens_department_date_token_key
+--       UNIQUE (department_id, queue_date, token_number);
 CREATE TABLE IF NOT EXISTS queue_tokens (
     id SERIAL PRIMARY KEY,
     appointment_id INTEGER UNIQUE NOT NULL
         REFERENCES appointments(id),
+    department_id INTEGER
+        REFERENCES departments(id),
     token_number INTEGER NOT NULL,
     queue_date DATE NOT NULL DEFAULT CURRENT_DATE,
     status VARCHAR(20) DEFAULT 'waiting'
@@ -61,7 +76,7 @@ CREATE TABLE IF NOT EXISTS queue_tokens (
             'skipped'
         )),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (token_number, queue_date)
+    UNIQUE (department_id, queue_date, token_number)
 );
 
 -- 5. Email OTP Verification

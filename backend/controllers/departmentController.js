@@ -25,9 +25,9 @@ const getAllDepartments = async (req, res) => {
 // ADD DEPARTMENT
 const addDepartment = async (req, res) => {
   try {
-    const { name, description } = req.body;
+    const { name, description } = req.body || {};
 
-    if (!name || !name.trim()) {
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 100 || (description !== undefined && description !== null && typeof description !== "string")) {
       return res.status(400).json({
         success: false,
         message: "Department name is required.",
@@ -66,9 +66,9 @@ const addDepartment = async (req, res) => {
 const updateDepartment = async (req, res) => {
   try {
     const { department_id } = req.params;
-    const { name, description } = req.body;
+    const { name, description } = req.body || {};
 
-    if (!name || !name.trim()) {
+    if (typeof name !== "string" || !name.trim() || name.trim().length > 100 || (description !== undefined && description !== null && typeof description !== "string")) {
       return res.status(400).json({
         success: false,
         message: "Department name is required.",
