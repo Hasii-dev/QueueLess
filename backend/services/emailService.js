@@ -3,19 +3,27 @@ const nodemailer = require("nodemailer");
 // OTP email delivery. The code is ALWAYS emailed to the user; it is
 // never returned in an API response. Providers, in priority order:
 //
-// 1. Brevo HTTPS API (BREVO_API_KEY + EMAIL_FROM). Free plan, no
+// 1. Mailjet HTTPS API (MAILJET_API_KEY + MAILJET_SECRET_KEY +
+//    EMAIL_FROM). Free plan, no domain needed: add and validate ONE
+//    sender email address in Mailjet (Account Settings -> Sender
+//    addresses & domains -> Add a sender address -> click the
+//    confirmation link in that inbox), set EMAIL_FROM to that exact
+//    address, and OTPs can be sent to everyone (200 emails/day free).
+//    The API key and secret key are under Account Settings -> API
+//    Key Management (primary account).
+// 2. Brevo HTTPS API (BREVO_API_KEY + EMAIL_FROM). Free plan, no
 //    domain needed: verify ONE sender email address in Brevo
 //    (Settings -> Senders -> Add a sender -> click the confirmation
 //    link in that inbox), set EMAIL_FROM to that exact address, and
 //    OTPs can be sent to everyone (300 emails/day free).
-// 2. Gmail SMTP (EMAIL_USER + EMAIL_APP_PASSWORD). Requires a Google
+// 3. Gmail SMTP (EMAIL_USER + EMAIL_APP_PASSWORD). Requires a Google
 //    App Password (2-Step Verification on, then myaccount.google.com
 //    -> App passwords). Sends to everyone from your Gmail address.
-// 3. Resend HTTPS API (RESEND_API_KEY + EMAIL_FROM). Only delivers
+// 4. Resend HTTPS API (RESEND_API_KEY + EMAIL_FROM). Only delivers
 //    to everyone when EMAIL_FROM is on a domain verified in Resend.
 //    The onboarding@resend.dev sender can ONLY email the Resend
 //    account owner, so it is kept last as an owner-only fallback
-//    until Brevo/Gmail is configured.
+//    until Mailjet/Brevo/Gmail is configured.
 //
 // If no provider can deliver, sendOTPEmail throws an error with
 // code "EMAIL_DELIVERY_FAILED" / "EMAIL_NOT_CONFIGURED" and the
@@ -55,12 +63,64 @@ const buildMessage = (otp, purpose) => {
   return { subject, text, html };
 };
 
-// A usable EMAIL_FROM for Brevo/Resend: set, and not Resend's
+// A usable EMAIL_FROM for Mailjet/Brevo/Resend: set, and not Resend's
 // owner-only onboarding sender.
 const verifiedSender = () => {
   const from = (process.env.EMAIL_FROM || "").trim();
   if (!from || from === "onboarding@resend.dev") return null;
   return from;
+};
+
+const sendViaMailjet = async (email, otp, purpose) => {
+  const { subject, text, html } = buildMessage(otp, purpose);
+  const sender = verifiedSender();
+  if (!sender) {
+    throw new EmailError(
+      "Mailjet is configured but EMAIL_FROM is not a validated sender. " +
+        "Validate one sender email in Mailjet and set EMAIL_FROM to it.",
+      "EMAIL_NOT_CONFIGURED"
+    );
+  }
+  if (!process.env.MAILJET_API_KEY || !process.env.MAILJET_SECRET_KEY) {
+    throw new EmailError(
+      "Mailjet is partially configured. Set both MAILJET_API_KEY and " +
+        "MAILJET_SECRET_KEY (Account Settings -> API Key Management).",
+      "EMAIL_NOT_CONFIGURED"
+    );
+  }
+
+  const auth = Buffer.from(
+    `${process.env.MAILJET_API_KEY}:${process.env.MAILJET_SECRET_KEY}`
+  ).toString("base64");
+
+  const response = await fetch("https://api.mailjet.com/v3.1/send", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      Messages: [
+        {
+          From: { Email: sender, Name: "QueueLess" },
+          To: [{ Email: email }],
+          Subject: subject,
+          TextPart: text,
+          HTMLPart: html,
+        },
+      ],
+    }),
+  });
+
+  const data = await response.json().catch(() => null);
+  const status = data?.Messages?.[0]?.Status;
+  if (!response.ok || status !== "success") {
+    const detail = data ? JSON.stringify(data) : "";
+    throw new EmailError(
+      `Mailjet email failed (${response.status}): ${detail.slice(0, 200)}`,
+      "EMAIL_DELIVERY_FAILED"
+    );
+  }
 };
 
 const sendViaBrevo = async (email, otp, purpose) => {
@@ -156,6 +216,9 @@ const sendViaResend = async (email, otp, purpose) => {
 };
 
 const sendOTPEmail = async (email, otp, purpose) => {
+  if (process.env.MAILJET_API_KEY || process.env.MAILJET_SECRET_KEY) {
+    return sendViaMailjet(email, otp, purpose);
+  }
   if (process.env.BREVO_API_KEY) {
     return sendViaBrevo(email, otp, purpose);
   }
@@ -166,8 +229,10 @@ const sendOTPEmail = async (email, otp, purpose) => {
     return sendViaResend(email, otp, purpose);
   }
   throw new EmailError(
-    "Email sending is not configured. Set BREVO_API_KEY + EMAIL_FROM " +
-      "(verified Brevo sender), or EMAIL_USER + EMAIL_APP_PASSWORD " +
+    "Email sending is not configured. Set MAILJET_API_KEY + " +
+      "MAILJET_SECRET_KEY + EMAIL_FROM (validated Mailjet sender), or " +
+      "BREVO_API_KEY + EMAIL_FROM (verified Brevo sender), or " +
+      "EMAIL_USER + EMAIL_APP_PASSWORD " +
       "(Gmail App Password), or RESEND_API_KEY + EMAIL_FROM on a " +
       "verified domain.",
     "EMAIL_NOT_CONFIGURED"
