@@ -50,7 +50,7 @@ called — no more standing outside the office guessing.
 | Frontend | React 19, Vite, Redux Toolkit, React Router, Axios, Socket.IO client, Lucide icons |
 | Backend  | Node.js, Express 5, Socket.IO, JWT, bcryptjs, express-rate-limit |
 | Database | PostgreSQL (raw parameterized SQL, transactions + row locking for token issuing) |
-| Email    | SendGrid API (free, verified Single Sender) or Mailjet API or Brevo API or Gmail App Password or Resend (verified domain) for OTP delivery |
+| Email    | MailerSend API (free, verified sender) or SendGrid API or Mailjet API or Brevo API or Gmail App Password or Resend (verified domain) for OTP delivery |
 | Tests    | Node built-in test runner (backend controllers + auth middleware) |
 
 ## Screenshots
@@ -76,9 +76,9 @@ yourself.
 
 > Note: register/login always require an email OTP, and the code
 > is only ever sent by email — never shown on screen. To email
-> every user without owning a domain, use SendGrid's free plan:
-> verify one Single Sender email address in SendGrid, then set
-> `SENDGRID_API_KEY` + `EMAIL_FROM` (that exact address) on the
+> every user without owning a domain, use MailerSend's free plan:
+> verify a sender in MailerSend, then set
+> `MAILERSEND_API_KEY` + `EMAIL_FROM` (that exact address) on the
 > backend. Mailjet (`MAILJET_API_KEY` + `MAILJET_SECRET_KEY` +
 > `EMAIL_FROM`, validated sender) and Brevo's free plan
 > (`BREVO_API_KEY` + `EMAIL_FROM`, verified sender) also works. A Gmail App Password (`EMAIL_USER` +
@@ -154,7 +154,7 @@ QueueLess/
 │   ├── database/       schema.sql + idempotent seed.js
 │   ├── middleware/     JWT auth + role authorization
 │   ├── routes/         /api/auth, /api/appointments, /api/staff, /api/admin
-│   ├── services/       Email (SendGrid/Mailjet/Brevo/Gmail/Resend) + Socket.IO emitter
+│   ├── services/       Email (MailerSend/SendGrid/Mailjet/Brevo/Gmail/Resend) + Socket.IO emitter
 │   └── tests/          Node test runner suites
 ├── frontend/           React + Vite SPA
 │   └── src/            Pages, dashboards, components, Redux store

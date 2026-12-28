@@ -3,14 +3,18 @@ const nodemailer = require("nodemailer");
 // OTP email delivery. The code is ALWAYS emailed to the user; it is
 // never returned in an API response. Providers, in priority order:
 //
-// 1. SendGrid HTTPS API (SENDGRID_API_KEY + EMAIL_FROM). Free plan,
+// 1. MailerSend HTTPS API (MAILERSEND_API_KEY + EMAIL_FROM). Free
+//    plan: verify a sender/domain in MailerSend, set EMAIL_FROM to
+//    that exact address, create an API token (Integrations -> API
+//    tokens), and OTPs can be sent to everyone.
+// 2. SendGrid HTTPS API (SENDGRID_API_KEY + EMAIL_FROM). Free plan,
 //    no domain needed: verify ONE Single Sender email address in
 //    SendGrid (Settings -> Sender Authentication -> Verify a Single
 //    Sender -> click the confirmation link in that inbox), set
 //    EMAIL_FROM to that exact address, create an API key with Mail
 //    Send permission (Settings -> API Keys), and OTPs can be sent
 //    to everyone.
-// 2. Mailjet HTTPS API (MAILJET_API_KEY + MAILJET_SECRET_KEY +
+// 3. Mailjet HTTPS API (MAILJET_API_KEY + MAILJET_SECRET_KEY +
 //    EMAIL_FROM). Free plan, no domain needed: add and validate ONE
 //    sender email address in Mailjet (Account Settings -> Sender
 //    addresses & domains -> Add a sender address -> click the
@@ -18,19 +22,19 @@ const nodemailer = require("nodemailer");
 //    address, and OTPs can be sent to everyone (200 emails/day free).
 //    The API key and secret key are under Account Settings -> API
 //    Key Management (primary account).
-// 3. Brevo HTTPS API (BREVO_API_KEY + EMAIL_FROM). Free plan, no
+// 4. Brevo HTTPS API (BREVO_API_KEY + EMAIL_FROM). Free plan, no
 //    domain needed: verify ONE sender email address in Brevo
 //    (Settings -> Senders -> Add a sender -> click the confirmation
 //    link in that inbox), set EMAIL_FROM to that exact address, and
 //    OTPs can be sent to everyone (300 emails/day free).
-// 4. Gmail SMTP (EMAIL_USER + EMAIL_APP_PASSWORD). Requires a Google
+// 5. Gmail SMTP (EMAIL_USER + EMAIL_APP_PASSWORD). Requires a Google
 //    App Password (2-Step Verification on, then myaccount.google.com
 //    -> App passwords). Sends to everyone from your Gmail address.
-// 5. Resend HTTPS API (RESEND_API_KEY + EMAIL_FROM). Only delivers
+// 6. Resend HTTPS API (RESEND_API_KEY + EMAIL_FROM). Only delivers
 //    to everyone when EMAIL_FROM is on a domain verified in Resend.
 //    The onboarding@resend.dev sender can ONLY email the Resend
 //    account owner, so it is kept last as an owner-only fallback
-//    until SendGrid/Mailjet/Brevo/Gmail is configured.
+//    until MailerSend/SendGrid/Mailjet/Brevo/Gmail is configured.
 //
 // If no provider can deliver, sendOTPEmail throws an error with
 // code "EMAIL_DELIVERY_FAILED" / "EMAIL_NOT_CONFIGURED" and the
@@ -70,12 +74,49 @@ const buildMessage = (otp, purpose) => {
   return { subject, text, html };
 };
 
-// A usable EMAIL_FROM for SendGrid/Mailjet/Brevo/Resend: set, and not Resend's
+// A usable EMAIL_FROM for MailerSend/SendGrid/Mailjet/Brevo/Resend: set, and not Resend's
 // owner-only onboarding sender.
 const verifiedSender = () => {
   const from = (process.env.EMAIL_FROM || "").trim();
   if (!from || from === "onboarding@resend.dev") return null;
   return from;
+};
+
+const sendViaMailerSend = async (email, otp, purpose) => {
+  const { subject, text, html } = buildMessage(otp, purpose);
+  const sender = verifiedSender();
+  if (!sender) {
+    throw new EmailError(
+      "MailerSend is configured but EMAIL_FROM is not a verified " +
+        "sender. Verify a sender/domain in MailerSend and set " +
+        "EMAIL_FROM to it.",
+      "EMAIL_NOT_CONFIGURED"
+    );
+  }
+
+  const response = await fetch("https://api.mailersend.com/v1/email", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.MAILERSEND_API_KEY}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      from: { email: sender, name: "QueueLess" },
+      to: [{ email }],
+      subject,
+      text,
+      html,
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new EmailError(
+      `MailerSend email failed (${response.status}): ${detail.slice(0, 200)}`,
+      "EMAIL_DELIVERY_FAILED"
+    );
+  }
 };
 
 const sendViaSendGrid = async (email, otp, purpose) => {
@@ -261,6 +302,9 @@ const sendViaResend = async (email, otp, purpose) => {
 };
 
 const sendOTPEmail = async (email, otp, purpose) => {
+  if (process.env.MAILERSEND_API_KEY) {
+    return sendViaMailerSend(email, otp, purpose);
+  }
   if (process.env.SENDGRID_API_KEY) {
     return sendViaSendGrid(email, otp, purpose);
   }
@@ -277,7 +321,8 @@ const sendOTPEmail = async (email, otp, purpose) => {
     return sendViaResend(email, otp, purpose);
   }
   throw new EmailError(
-    "Email sending is not configured. Set SENDGRID_API_KEY + " +
+    "Email sending is not configured. Set MAILERSEND_API_KEY + " +
+      "EMAIL_FROM (verified MailerSend sender), or SENDGRID_API_KEY + " +
       "EMAIL_FROM (verified SendGrid Single Sender), or MAILJET_API_KEY + " +
       "MAILJET_SECRET_KEY + EMAIL_FROM (validated Mailjet sender), or " +
       "BREVO_API_KEY + EMAIL_FROM (verified Brevo sender), or " +
